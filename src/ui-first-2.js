@@ -199,8 +199,13 @@
     if ((firstStep === 1 || firstStep === 2) && !completedAction) {
       $("run-button").click();
     } else if (firstStep === 4) {
-      if (completedAction) move(1);
-      else {
+      if (completedAction) {
+        const select = $("p01-goal-select");
+        select.value = String(current.goalIndex + 1);
+        select.dispatchEvent(new Event("change", {bubbles:true}));
+        $("page-title").setAttribute("tabindex", "-1");
+        $("page-title").focus();
+      } else {
         $("p01-check").click();
         if (window.matchMedia("(max-width:720px)").matches) setMobilePane("result");
       }
