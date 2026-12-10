@@ -215,11 +215,19 @@
     if ($("first-exercise").hidden) return;
     const expected = firstStep === 4 ? "check" : [1, 2].includes(firstStep) ? "run" : "";
     if (event.detail.action !== expected) return;
-    completedAction = event.detail.passed;
     const feedback = $("first-exercise-feedback");
-    feedback.textContent = completedAction
-      ? (expected === "check" ? "Passed. Your report works with different inputs." : "Code ran. Look at the result before continuing.")
-      : "See Result for feedback, then try again.";
+    completedAction = event.detail.passed;
+    if (!completedAction) {
+      feedback.textContent = "Couldn’t pass this step. Open Result for feedback, then try again.";
+    } else if (expected === "check") {
+      feedback.textContent = "Correct. Your report works with both test inputs.";
+    } else {
+      const expectedOutput = firstStep === 1 ? "N2_P03 6" : "N2_P03 8";
+      completedAction = event.detail.stdout.trim() === expectedOutput;
+      feedback.textContent = completedAction
+        ? "Correct. Your output matches " + expectedOutput + "."
+        : "The code ran, but the result doesn’t match yet. The expected output is " + expectedOutput + ".";
+    }
     feedback.hidden = false;
     renderFirstExercise();
   });

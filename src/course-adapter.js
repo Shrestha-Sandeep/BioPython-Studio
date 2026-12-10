@@ -217,9 +217,9 @@ function send(type,fields){
   })();
  });
 }
-function firstExerciseResult(action, passed) {
+function firstExerciseResult(action, passed, stdout = "") {
  if(activeId==="P01" && state.goal===0)
-  document.dispatchEvent(new CustomEvent("bps:exercise-result",{detail:{action,passed}}));
+  document.dispatchEvent(new CustomEvent("bps:exercise-result",{detail:{action,passed,stdout}}));
 }
 async function run(){
  if(!active()||busy)return;
@@ -234,7 +234,7 @@ async function run(){
  const r=result.result;
  output([r.stdout,r.stderr,r.traceback].filter(Boolean).join("\n"),!!r.traceback,r.figures||[]);
  if(key()===k)progress(r.traceback?"needs_review":"explored");
- firstExerciseResult("run",!r.traceback);
+ firstExerciseResult("run",!r.traceback,r.stdout ?? "");
  status("Python 3 · real execution"+(r.traceback?" · traceback":""));
 }
 async function check(){
