@@ -195,3 +195,19 @@ body.nav-collapsed .app-layout.reference-open { grid-template-columns:minmax(0,1
 .CodeMirror .cm-comment.cm-task-instruction {
   color: var(--text);
 }
+
+.first-exercise-active .lesson-strip,
+.first-exercise-active #phase-panel,
+.first-exercise-active #guided-nav,
+.first-exercise-active #run-button,
+.first-exercise-active #p01-check {
+  display: none;
+}
+#first-exercise { padding: 14px 17px; }
+#first-exercise h2 { font-size: 15px; margin: 0 0 5px; }
+#first-exercise p { margin: 0 0 9px; line-height: 1.5; }
+#first-exercise details { margin-bottom: 8px; color: var(--muted); }
+#first-exercise summary { cursor: pointer; }
+#first-exercise details p { margin: 5px 0 0; }
+.first-exercise-controls { display: flex; flex-wrap: wrap; gap: 7px; }
+#first-exercise-next { margin-left: auto; }

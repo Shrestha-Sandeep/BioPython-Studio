@@ -217,19 +217,24 @@ function send(type,fields){
   })();
  });
 }
+function firstExerciseResult(action, passed) {
+ if(activeId==="P01" && state.goal===0)
+  document.dispatchEvent(new CustomEvent("bps:exercise-result",{detail:{action,passed}}));
+}
 async function run(){
  if(!active()||busy)return;
  const k=key(),code=bridge()?.readCode()??"";
  if(!hasExecutableCode(code)){
   output("Write Python below the task comments, then press Run.");
-  status("Awaiting learner code");return;
+  status("Awaiting learner code");firstExerciseResult("run",false);return;
  }
  const result=await send("run",{code,inputs:task().preview_inputs||{}});
  if(!active()||key()!==k)return;
- if(!result.ok){output(result.error,true);status("Python unavailable");return;}
+ if(!result.ok){output(result.error,true);status("Python unavailable");firstExerciseResult("run",false);return;}
  const r=result.result;
  output([r.stdout,r.stderr,r.traceback].filter(Boolean).join("\n"),!!r.traceback,r.figures||[]);
  if(key()===k)progress(r.traceback?"needs_review":"explored");
+ firstExerciseResult("run",!r.traceback);
  status("Python 3 · real execution"+(r.traceback?" · traceback":""));
 }
 async function check(){
@@ -238,11 +243,11 @@ async function check(){
  if(!cases.length){output("This activity has no automatic coding check. Continue to Prove.",false);return;}
  if(!hasExecutableCode(code)){
   output("Write your Python solution below the task comments before checking.");
-  status("Awaiting learner code");return;
+  status("Awaiting learner code");firstExerciseResult("check",false);return;
  }
  const result=await send("check",{code,cases});
  if(!active()||key()!==k)return;
- if(!result.ok){output(result.error,true);status("Python unavailable");return;}
+ if(!result.ok){output(result.error,true);status("Python unavailable");firstExerciseResult("check",false);return;}
  const r=result.results||[];
  const bad=r.findIndex(x=>x.traceback||x.checks.some(y=>!y.passed));
  if(bad>=0){
@@ -272,6 +277,7 @@ async function check(){
   if(key()===k)progress(classification);
   el("p01-evidence").textContent="Last attempt: "+classification.replaceAll("_"," ");
  }
+ firstExerciseResult("check",bad<0);
  status("Python 3 · practice checks");
 }
 function syncActivity(){

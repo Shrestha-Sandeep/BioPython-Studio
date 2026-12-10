@@ -12,6 +12,15 @@
   let mobilePane = "code";
   let current = null;
   let lastTask = null;
+  let firstStep = 0;
+  let completedAction = false;
+  const firstSteps = [
+    ["Predict", "Read the script. What will it print?"],
+    ["Run", "Run the script and compare the result with your prediction."],
+    ["Change", "Change the value of fields to 8. Run again and see what changed."],
+    ["Try it yourself", "Use specimen and fields to create report in the format ID: N fields. Then print report."],
+    ["Check", "Check whether your report works when the specimen and field count change."]
+  ];
 
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -81,8 +90,45 @@
     setTitle();
     updateRuntime();
     syncMobileViews();
+    renderFirstExercise();
     save();
     refreshEditor();
+  }
+  function renderFirstExercise() {
+    const visible = view === "learn" && current?.chapterId === "P01" &&
+      current.goalIndex === 0 && current.phase !== "prove";
+    $("first-exercise").hidden = !visible;
+    body.classList.toggle("first-exercise-active", visible);
+    if (!visible) return;
+
+    const [title, instruction] = firstSteps[firstStep];
+    $("first-exercise-step").textContent = "Step " + (firstStep + 1) + " of " + firstSteps.length + " · " + title;
+    $("first-exercise-action").textContent = instruction;
+    $("first-exercise-back").disabled = firstStep === 0;
+    $("first-exercise-why").hidden = firstStep > 2;
+    $("first-exercise-hint").hidden = firstStep < 3;
+    $("first-exercise-transfer").hidden = firstStep !== 4 || !completedAction;
+    const runStep = firstStep === 1 || firstStep === 2;
+    const action = firstStep === 4 ? $("p01-check") : $("run-button");
+    const next = $("first-exercise-next");
+    next.textContent = firstStep === 4 ? (completedAction ? "Next task" : "Check my work") :
+      runStep && !completedAction ? "Run code" : "Next step";
+    next.disabled = (runStep || firstStep === 4) && !completedAction && action.disabled;
+  }
+  function showFirstStep(step) {
+    firstStep = step;
+    completedAction = false;
+    $("first-exercise-feedback").hidden = true;
+    $("first-exercise-hint").setAttribute("aria-expanded", "false");
+    $("first-exercise-hint").textContent = "Show hint";
+    $("first-exercise-why").open = false;
+    const phase = step < 3 ? "learn" : "apply";
+    try { localStorage.setItem(KEY + ".p01-first-step", String(step)); }
+    catch { /* Navigation still works without storage. */ }
+    if (current.phase !== phase) $("tab-" + phase).click();
+    setMobilePane("code");
+    renderFirstExercise();
+    $("first-exercise-step").focus({preventScroll:true});
   }
   function syncProgress() {
     const holder = $("guided-nav");
@@ -100,6 +146,17 @@
     if (!next || typeof next.title !== "string") return;
     const task = next.chapterId + ":" + next.goalIndex + ":" + next.phase;
     current = next;
+    if (next.chapterId === "P01" && next.goalIndex === 0 && task !== lastTask) {
+      let savedStep;
+      try { savedStep = parseInt(localStorage.getItem(KEY + ".p01-first-step"), 10); }
+      catch { /* Use the phase's initial step. */ }
+      firstStep = next.phase === "apply"
+        ? (savedStep === 4 ? 4 : 3)
+        : ([0, 1, 2].includes(savedStep) ? savedStep : 0);
+      completedAction = false;
+      $("first-exercise-feedback").hidden = true;
+    }
+    renderFirstExercise();
     setTitle();
     syncProgress();
     syncMobileViews();
@@ -123,6 +180,46 @@
     select.dispatchEvent(new Event("change", {bubbles:true}));
     if (direction < 0) document.querySelector('[data-phase="prove"]')?.click();
   }
+
+  $("first-exercise-back").addEventListener("click", () => showFirstStep(firstStep - 1));
+  $("first-exercise-hint").addEventListener("click", () => {
+    const button = $("first-exercise-hint");
+    const open = button.getAttribute("aria-expanded") === "false";
+    if (open && $("p01-hint-text").hidden) $("p01-hint").click();
+    button.setAttribute("aria-expanded", String(open));
+    button.textContent = open ? "Hide hint" : "Show hint";
+    $("first-exercise-feedback").textContent = $("p01-hint-text").textContent;
+    $("first-exercise-feedback").hidden = !open;
+  });
+  $("first-exercise-transfer").addEventListener("click", () => {
+    $("tab-prove").click();
+    $("tab-prove").focus();
+  });
+  $("first-exercise-next").addEventListener("click", () => {
+    if ((firstStep === 1 || firstStep === 2) && !completedAction) {
+      $("run-button").click();
+    } else if (firstStep === 4) {
+      if (completedAction) move(1);
+      else {
+        $("p01-check").click();
+        if (window.matchMedia("(max-width:720px)").matches) setMobilePane("result");
+      }
+    } else showFirstStep(firstStep + 1);
+  });
+  document.addEventListener("bps:exercise-result", event => {
+    if ($("first-exercise").hidden) return;
+    const expected = firstStep === 4 ? "check" : [1, 2].includes(firstStep) ? "run" : "";
+    if (event.detail.action !== expected) return;
+    completedAction = event.detail.passed;
+    const feedback = $("first-exercise-feedback");
+    feedback.textContent = completedAction
+      ? (expected === "check" ? "Passed. Your report works with different inputs." : "Code ran. Look at the result before continuing.")
+      : "See Result for feedback, then try again.";
+    feedback.hidden = false;
+    renderFirstExercise();
+  });
+  const firstExerciseObserver = new MutationObserver(renderFirstExercise);
+  firstExerciseObserver.observe($("run-button"), {attributes:true, attributeFilter:["disabled"]});
 
   $("view-learn").addEventListener("click", () => setView("learn"));
   $("view-explore").addEventListener("click", () => setView("explore"));

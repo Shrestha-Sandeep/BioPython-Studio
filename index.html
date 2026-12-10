@@ -122,6 +122,21 @@
         <h2 id="phase-title">Your lesson will appear here</h2>
         <p id="phase-description">A concise explanation and a single task will appear when lessons are added.</p>
       </div>
+      <section id="first-exercise" hidden aria-labelledby="first-exercise-step">
+        <h2 id="first-exercise-step" tabindex="-1"></h2>
+        <p id="first-exercise-action"></p>
+        <details id="first-exercise-why">
+          <summary>Why?</summary>
+          <p>Assignments store values. The <code>print()</code> line shows them in the result.</p>
+        </details>
+        <p id="first-exercise-feedback" role="status" hidden></p>
+        <div class="first-exercise-controls">
+          <button id="first-exercise-back" class="subtle-button" type="button">Back</button>
+          <button id="first-exercise-hint" class="subtle-button" type="button" aria-expanded="false" hidden>Show hint</button>
+          <button id="first-exercise-transfer" class="subtle-button" type="button" hidden>Try a new example</button>
+          <button id="first-exercise-next" class="run-button" type="button"></button>
+        </div>
+      </section>
       <div class="guided-nav" id="guided-nav" aria-label="Lesson navigation">
         <button id="guided-back" type="button" class="subtle-button">Back</button>
         <span id="guided-position" aria-live="polite"></span>
