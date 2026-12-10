@@ -175,3 +175,23 @@ body.nav-collapsed .app-layout.reference-open { grid-template-columns:minmax(0,1
 /* Legacy ?lab=advanced links retain their former Microscopy mode;
    the main app has a directly accessible Advanced research topic instead. */
 .course-link[hidden] { display:none; }
+
+/* Make the exercise instruction easy to spot in either editor theme. */
+.CodeMirror {
+  --task-label: #ffd180;
+  --task-background: rgba(255, 190, 85, .12);
+}
+[data-theme="light"] .CodeMirror {
+  --task-label: #784700;
+  --task-background: rgba(172, 100, 0, .10);
+}
+.CodeMirror pre.CodeMirror-line:has(.cm-comment.cm-task-label) {
+  background: var(--task-background);
+}
+.CodeMirror .cm-comment.cm-task-label {
+  color: var(--task-label);
+  font-weight: 700;
+}
+.CodeMirror .cm-comment.cm-task-instruction {
+  color: var(--text);
+}
