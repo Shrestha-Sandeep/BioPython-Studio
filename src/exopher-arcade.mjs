@@ -219,6 +219,12 @@ el("nudge").addEventListener("click", () => {
   el("nudge").setAttribute("aria-expanded", String(!panel.hidden));
   if (!panel.hidden) markHelp();
 });
+el("mobile-help").addEventListener("click", () => {
+  el("code").blur();
+  if (el("nudge-text").hidden) el("nudge").click();
+  el("nudge").focus();
+  el("nudge-text").scrollIntoView({ block: "center" });
+});
 el("watch").addEventListener("click", () => {
   const goal = support[challenges[state.index].id][0];
   const player = window.BioPythonExamples;
@@ -316,7 +322,19 @@ el("check").addEventListener("click", async () => {
       const message = failed > 0
         ? "The first input passed. A changed input didn’t pass. Check that your code uses the supplied data."
         : "This input didn’t pass. Compare your variable with the expected result.";
-      feedback(detail ? message + " " + detail : message, "retry");
+      const missing = result.checks.find(check => !check.passed)?.error?.trim()
+        .match(/NameError: name '(total|counts|totals)' is not defined$/);
+      if (!result.traceback && missing) {
+        const name = missing[1];
+        const sum = challenge.id === "sum" && test.inputs.counts.reduce((a, b) => a + b, 0);
+        const printedSum = challenge.id === "sum" && result.stdout.trim() === String(sum);
+        feedback(printedSum
+          ? `You printed ${sum}, the right number for this input. Save the result in total, then run again.`
+          : `Python finished your code. Store your result in a variable named ${name}, then run again.`, "retry");
+        details.hidden = true;
+      } else {
+        feedback(detail ? message + " " + detail : message, "retry");
+      }
       return;
     }
     const record = state.skills[challenge.id];
@@ -352,7 +370,7 @@ if (viewport) {
   viewport.addEventListener("scroll", positionCheck);
   el("code").addEventListener("focus", positionCheck);
   el("code").addEventListener("blur", positionCheck);
-  el("check").addEventListener("pointerdown", event => {
+  document.querySelector(".run-actions").addEventListener("pointerdown", event => {
     if (document.body.hasAttribute("data-keyboard")) event.preventDefault();
   });
 }

@@ -23,6 +23,7 @@
     body[data-theme="dark"] { --text: #eef4fb; --surface: #172335; --surface2: #22354a; --muted: #a9bad0; --line: #3a516c; --green: #8aefb5; --bg: #0c1422; }
     .run-actions { margin-top: 1rem; }
     .support-actions { margin-top: .75rem; }
+    #mobile-help { display: none; }
     @media (max-width: 720px) {
       body[data-keyboard] main {
         padding-bottom: calc(var(--keyboard-bottom) + 72px);
@@ -37,6 +38,7 @@
         border-top: 1px solid var(--line);
       }
       body[data-keyboard] .run-actions > button:not([hidden]) { flex: 1; }
+      body[data-keyboard] .run-actions > #mobile-help { display: block; flex: 0 0 auto; }
       body[data-keyboard] .support-actions,
       body[data-keyboard] #progress { display: none; }
     }
@@ -85,6 +87,7 @@
       <pre id="failure-detail" hidden></pre>
       <p id="nudge-text" hidden></p>
       <div class="actions run-actions">
+        <button id="mobile-help" type="button" aria-controls="nudge-text">Help</button>
         <button id="check" class="primary" type="button">Run &amp; check</button>
         <button id="next" class="primary" type="button" hidden>Next skill</button>
       </div>
