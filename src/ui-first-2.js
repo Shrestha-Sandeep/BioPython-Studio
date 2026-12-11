@@ -119,6 +119,7 @@
     firstStep = step;
     completedAction = false;
     $("first-exercise-feedback").hidden = true;
+    $("first-exercise-hint-note").hidden = true;
     $("first-exercise-hint").setAttribute("aria-expanded", "false");
     $("first-exercise-hint").textContent = "Show hint";
     $("first-exercise-why").open = false;
@@ -155,6 +156,7 @@
         : ([0, 1, 2].includes(savedStep) ? savedStep : 0);
       completedAction = false;
       $("first-exercise-feedback").hidden = true;
+      $("first-exercise-hint-note").hidden = true;
     }
     renderFirstExercise();
     setTitle();
@@ -188,8 +190,8 @@
     if (open && $("p01-hint-text").hidden) $("p01-hint").click();
     button.setAttribute("aria-expanded", String(open));
     button.textContent = open ? "Hide hint" : "Show hint";
-    $("first-exercise-feedback").textContent = $("p01-hint-text").textContent;
-    $("first-exercise-feedback").hidden = !open;
+    $("first-exercise-hint-note").textContent = $("p01-hint-text").textContent;
+    $("first-exercise-hint-note").hidden = !open;
   });
   $("first-exercise-transfer").addEventListener("click", () => {
     $("tab-prove").click();
@@ -228,6 +230,7 @@
         ? "Correct. Your output matches " + expectedOutput + "."
         : "The code ran, but the result doesn’t match yet. The expected output is " + expectedOutput + ".";
     }
+    feedback.dataset.tone = completedAction ? "correct" : expected === "run" && !event.detail.passed ? "error" : "retry";
     feedback.hidden = false;
     renderFirstExercise();
   });
