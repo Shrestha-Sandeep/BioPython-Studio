@@ -82,7 +82,12 @@ test("new UI defaults to Learn without branding, while Explore preserves the sci
  assert.match(html, /data-ui-view="learn"/);
  assert.match(html, /id="view-learn"[^>]*aria-pressed="true"/);
  assert.match(html, /id="view-explore"[^>]*aria-pressed="false"/);
- assert.doesNotMatch(html.slice(html.indexOf('<header'),html.indexOf('</header>')), /BioPython|Studio|Scientific Python|IDE/);
+ const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+ const skins = header.match(/<select id="exercise-skin"[^>]*>[\s\S]*?<\/select>/)?.[0];
+ assert.ok(skins);
+ assert.match(skins, /<option value="studio">Studio<\/option>/);
+ assert.match(skins, /<option value="arcade">Arcade<\/option>/);
+ assert.doesNotMatch(header.replace(skins, ""), /BioPython|Studio|Scientific Python|IDE/);
  assert.match(css, /data-ui-view=learn/);
  assert.match(css, /data-ui-view=explore/);
  assert.match(css, /data-mobile-pane=result/);
