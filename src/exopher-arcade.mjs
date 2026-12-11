@@ -91,6 +91,7 @@ const el = id => document.getElementById(id);
 const inReview = () => state.review === true;
 const recordFor = challenge => state.skills[challenge.id] ??= {};
 const draftKey = () => inReview() ? "reviewDraft" : "draft";
+const prerequisites = { group: "sum", transfer: "group" };
 let helpUsed = false;
 const labels = { passed: "Passed", assisted: "Practiced with help", skipped: "Skipped" };
 let worker;
@@ -176,6 +177,8 @@ function render() {
   el("next").hidden = true;
   el("check").classList.add("primary");
   el("check").textContent = "Run & check";
+  el("prerequisite").hidden = true;
+  el("back-to-skill").hidden = !state.returnSkill;
   el("nudge-text").hidden = true;
   el("nudge").setAttribute("aria-expanded", "false");
   el("nudge-text").textContent = support[challenge.id][1];
@@ -225,9 +228,28 @@ el("watch").addEventListener("click", () => {
     player.open(tutorial.id, el("watch"));
   } else feedback("The chapter example is unavailable. Try Show me how.");
 });
+el("prerequisite").addEventListener("click", () => {
+  const skill = challenges[state.index];
+  state.returnSkill = {id:skill.id, review:inReview()};
+  openSkill(challenges.findIndex(item => item.id === prerequisites[skill.id]));
+});
+function returnToSkill() {
+  const previous = state.returnSkill;
+  state.returnSkill = null;
+  if (previous) openSkill(challenges.findIndex(item => item.id === previous.id), previous.review);
+}
+el("back-to-skill").addEventListener("click", returnToSkill);
 el("review").addEventListener("click", () => {
   const index = challenges.findIndex(skill => ["assisted","skipped","needs_review"].includes(state.skills[skill.id]?.status));
-  if (index >= 0) openSkill(index, true);
+  if (index >= 0) {
+    const record = recordFor(challenges[index]);
+    if (record.finishedReview) {
+      delete record.reviewDraft;
+      delete record.reviewHelpUsed;
+      record.finishedReview = false;
+    }
+    openSkill(index, true);
+  }
 });
 el("show-help").addEventListener("click", () => {
   const open = el("help").hidden;
@@ -242,10 +264,14 @@ el("show-help").addEventListener("click", () => {
 el("skip").addEventListener("click", () => {
   const record = state.skills[challenges[state.index].id];
   if (!["passed", "assisted"].includes(record.status)) record.status = "skipped";
-  openSkill(inReview() ? challenges.length : state.index + 1);
+  advance();
 });
 
-el("next").addEventListener("click", () => openSkill(inReview() ? challenges.length : state.index + 1));
+function advance() {
+  if (state.returnSkill) returnToSkill();
+  else openSkill(inReview() ? challenges.length : state.index + 1);
+}
+el("next").addEventListener("click", advance);
 
 el("check").addEventListener("click", async () => {
   if (busy) return;
@@ -256,7 +282,7 @@ el("check").addEventListener("click", async () => {
     return;
   }
   busy = true;
-  for (const id of ["check", "skip", "show-help", "next", "code", "watch", "nudge"]) el(id).disabled = true;
+  for (const id of ["check", "skip", "show-help", "next", "code", "watch", "nudge", "prerequisite", "back-to-skill"]) el(id).disabled = true;
   el("next").hidden = true;
   el("check").classList.add("primary");
   el("failure-detail").hidden = true;
@@ -271,6 +297,11 @@ el("check").addEventListener("click", async () => {
       const record = recordFor(challenge);
       record.attempts = (record.attempts || 0) + 1;
       record.status ??= "needs_review";
+      const prerequisite = challenges.find(item => item.id === prerequisites[challenge.id]);
+      if (prerequisite && record.attempts >= 2 && !state.returnSkill) {
+        el("prerequisite").textContent = "Practice " + prerequisite.title.toLowerCase();
+        el("prerequisite").hidden = false;
+      }
       save();
       const test = cases[failed];
       const details = el("failure-detail");
@@ -292,17 +323,20 @@ el("check").addEventListener("click", async () => {
     record.attempts = (record.attempts || 0) + 1;
     const status = helpUsed ? "assisted" : "passed";
     if (record.status !== "passed") record.status = status;
+    if (inReview()) record.finishedReview = true;
     save();
     feedback(labels[status] + ". Your code worked on " + results.length + " input sets.", "pass");
     el("next").hidden = false;
     el("check").classList.remove("primary");
-    el("next").textContent = inReview() || state.index === challenges.length - 1 ? "See progress" : "Next skill";
+    el("next").textContent = state.returnSkill ? "Return to challenge" :
+      inReview() || state.index === challenges.length - 1 ? "See progress" : "Next skill";
+    el("back-to-skill").hidden = true;
   } catch (error) {
     feedback(error.message || "The Python check couldn’t finish.", "retry");
   } finally {
     busy = false;
     el("check").textContent = "Run & check";
-    for (const id of ["check", "skip", "show-help", "next", "code", "watch", "nudge"]) el(id).disabled = false;
+    for (const id of ["check", "skip", "show-help", "next", "code", "watch", "nudge", "prerequisite", "back-to-skill"]) el(id).disabled = false;
     if (!el("next").hidden) el("next").focus();
   }
 });

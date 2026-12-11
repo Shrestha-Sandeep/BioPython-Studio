@@ -127,8 +127,8 @@
   function courseArcadeActive() {
     return skin === "arcade" && view === "learn" && !!current;
   }
-  function enterArcadePractice() {
-    if (courseArcadeActive() && current.phase === "learn" && current.practice) {
+  function enterArcadePractice(force = false) {
+    if (courseArcadeActive() && current.phase === "learn" && current.practice && (force || !current.edited)) {
       $("tab-" + current.practice).click();
     }
   }
@@ -162,6 +162,8 @@
     action.disabled = !!busy;
     $("course-arcade-skip").hidden = !hasNext || passed;
     $("course-arcade-skip").disabled = !!busy;
+    $("course-arcade-practice").hidden = current.phase !== "learn" || !current.practice;
+    $("course-arcade-practice").disabled = !!busy;
     $("course-arcade-transfer").hidden = !passed || !current.transfer;
     $("course-arcade-transfer").disabled = !!busy;
     $("course-arcade-review").hidden = current.reviewIndex < 0;
@@ -179,12 +181,14 @@
     window.BioPythonArcadeCourse?.skip();
     selectArcadeGoal(current.goalIndex + 1);
   });
+  $("course-arcade-practice").addEventListener("click", () => enterArcadePractice(true));
   $("course-arcade-transfer").addEventListener("click", () => $("tab-prove").click());
   $("course-arcade-review").addEventListener("click", () => selectArcadeGoal(current.reviewIndex));
   $("course-arcade-help").addEventListener("toggle", event => {
     if (event.target.open && courseArcadeActive()) window.BioPythonArcadeCourse?.markHelp();
   });
   document.addEventListener("bps:course-code-change", () => {
+    if (current?.phase === "learn") current.edited = true;
     if (!courseArcadeActive() || !courseOutcome) return;
     courseOutcome = "";
     $("course-arcade-feedback").hidden = true;

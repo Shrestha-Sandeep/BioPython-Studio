@@ -175,7 +175,7 @@ function render(){
  }));
  document.dispatchEvent(new CustomEvent("bps:lesson-change",{detail:{
   title:g.title,phase:state.phase,goalIndex:state.goal,goalCount:goals().length,chapterId:activeId,stage:stageOf(activeId),
-  goalId:g.id,practice,checkable:!!t.public_checks?.length,description:t.description,
+  goalId:g.id,practice,edited:hasDraft && state.drafts[key()]!==t.starter_code,checkable:!!t.public_checks?.length,description:t.description,
   transfer:state.phase!=="prove" && !!g.phases.prove?.public_checks?.length,
   inputs:Object.entries(t.preview_inputs||{}).map(([name,value])=>name+" = "+pyLiteral(value)).join("\n"),
   nudge:g.hints?.[state.phase]?.[0] || g.why,
