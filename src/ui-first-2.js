@@ -12,7 +12,8 @@
   let mobilePane = "code";
   let current = null;
   let lastTask = null;
-  let skin = "studio";
+  let skin = "arcade";
+  let skinChosen = false;
   let sound = false;
   let audioContext;
   let courseOutcome = "";
@@ -30,7 +31,8 @@
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "null");
     if (saved) {
-      skin = saved.skin === "arcade" ? "arcade" : "studio";
+      skinChosen = saved.skinChosen === true;
+      if (skinChosen && saved.skin === "studio") skin = "studio";
       sound = saved.sound === true;
     }
     if (saved && ["learn", "explore"].includes(saved.view)) view = saved.view;
@@ -38,7 +40,7 @@
   } catch { /* Storage is optional. */ }
 
   const save = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({view, mobilePane, skin, sound})); }
+    try { localStorage.setItem(KEY, JSON.stringify({view, mobilePane, skin, skinChosen, sound})); }
     catch { /* Users can still navigate without persistence. */ }
   };
   function refreshEditor() {
@@ -141,6 +143,7 @@
   function renderCourseArcade() {
     const active = courseArcadeActive();
     $("course-arcade").hidden = !active;
+    $("arcade-controls").hidden = !active;
     body.classList.toggle("course-arcade-active", active);
     if (!active) return;
 
@@ -272,6 +275,7 @@
     const task = next.chapterId + ":" + next.goalIndex + ":" + next.phase;
     current = next;
     if (task !== lastTask) {
+      body.classList.remove("arcade-has-output");
       courseOutcome = "";
       $("course-arcade-feedback").hidden = true;
       $("course-arcade-help").open = false;
@@ -339,6 +343,7 @@
   });
   $("exercise-skin").addEventListener("change", event => {
     skin = event.target.value;
+    skinChosen = true;
     if (skin === "arcade") enterArcadePractice();
     save();
     renderFirstExercise();
@@ -413,6 +418,7 @@
   });
   // Existing runner remains unchanged. On a small display show its output after Run.
   $("run-button").addEventListener("click", () => {
+    if (courseArcadeActive()) body.classList.add("arcade-has-output");
     if (window.matchMedia("(max-width:720px)").matches) setMobilePane("result");
   });
   $("nav-toggle").addEventListener("click", () => {
@@ -438,14 +444,27 @@
     }
   });
 
+  document.querySelector(".arcade-run-row").addEventListener("pointerdown", event => {
+    if (body.hasAttribute("data-arcade-keyboard")) event.preventDefault();
+  });
+  $("arcade-mobile-help").addEventListener("click", () => {
+    const help = $("course-arcade-help");
+    help.open = true;
+    help.querySelector("summary").focus();
+    help.scrollIntoView({block: "center"});
+  });
+
   const viewport = window.visualViewport;
   if (viewport) {
     const positionArcadeButton = () => {
       // Fixed buttons use the layout viewport, which may extend behind the keyboard.
       const covered = viewport.scale > 1.01 ? 0 : Math.max(0,
         document.documentElement.clientHeight - viewport.height - viewport.offsetTop);
+      body.toggleAttribute("data-arcade-keyboard", covered > 100 && !!document.activeElement?.closest("#code-wrapper"));
       body.style.setProperty("--arcade-viewport-bottom", Math.round(covered) + "px");
     };
+    document.addEventListener("focusin", positionArcadeButton);
+    document.addEventListener("focusout", () => requestAnimationFrame(positionArcadeButton));
     viewport.addEventListener("resize", positionArcadeButton);
     viewport.addEventListener("scroll", positionArcadeButton);
     window.addEventListener("resize", positionArcadeButton);

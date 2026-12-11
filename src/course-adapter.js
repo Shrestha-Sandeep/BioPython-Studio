@@ -288,7 +288,14 @@ async function check(){
   const item=r[bad],f=item.checks.find(x=>!x.passed);
   const diagnostic=(item.traceback||f?.error||"");
   const errorType=diagnostic.match(/\b(NameError|ZeroDivisionError|ValueError|TypeError|SyntaxError|IndentationError)\b/)?.[0];
-  const advice=goal()?.feedback?.[errorType] || (bad>0?goal()?.feedback?.hardcoded:null)
+  const missing = !item.traceback && f?.error?.trim().match(/NameError: name '([A-Za-z_]\w*)' is not defined$/);
+  let assignmentHint;
+  if (missing && f.expression.match(/^\s*([A-Za-z_]\w*)\s*==/)?.[1] === missing[1]) {
+    const printed = item.stdout.trim();
+    const observation = printed && printed.length <= 80 ? "Your code printed “" + printed + "”. " : "";
+    assignmentHint = observation + "Store the result in " + missing[1] + ", then run again.";
+  }
+  const advice=assignmentHint || goal()?.feedback?.[errorType] || (bad>0?goal()?.feedback?.hardcoded:null)
     || task()?.practice_feedback?.check || (errorType?"Inspect the failing line and variables in the traceback.":"Check that your result uses the supplied inputs and expected units.");
   const reason=item.traceback||f?.error||"Practice condition failed: "+f?.expression;
   const inputLines=Object.entries(cases[bad].inputs||{}).map(([name,value])=>name+" = "+pyLiteral(value)).join("\n");

@@ -57,6 +57,11 @@ def check_browser():
                 page.locator("#p01-goal-select").wait_for(state="attached", timeout=30000)
                 page.wait_for_function("document.getElementById('run-button').disabled === false")
                 assert page.locator("body").get_attribute("data-ui-view") == "learn"
+                assert page.locator("#course-arcade").is_visible()
+                assert page.locator("#exercise-skin").input_value() == "arcade"
+                assert page.locator("#arcade-controls").is_visible()
+                page.locator("#exercise-skin").select_option("studio")
+                assert page.locator("#arcade-controls").is_hidden()
                 assert page.locator("#first-exercise").is_visible(), f"First guided task not visible at {width}px"
                 assert page.locator("#page-title").inner_text().strip() != "Python workspace"
                 assert page.locator("#exercise-skin").input_value() == "studio"

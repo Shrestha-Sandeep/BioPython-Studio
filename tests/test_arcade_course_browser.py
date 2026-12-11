@@ -11,13 +11,34 @@ def check_arcade():
             page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.goto(url + "?arcade=1")
+            page.goto(url)
             expect(page.locator("#course-arcade")).to_be_visible(timeout=20000)
             expect(page.locator("#course-arcade-action")).to_have_text("Run & check")
+            page.evaluate("document.querySelector('.CodeMirror').CodeMirror.focus()")
+            page.evaluate("""() => {
+                Object.defineProperty(visualViewport, 'height', {
+                    configurable: true, value: document.documentElement.clientHeight - 300
+                });
+                visualViewport.dispatchEvent(new Event('resize'));
+            }""")
+            expect(page.locator(".arcade-run-row")).to_have_css("bottom", "300px")
+            page.locator("#arcade-mobile-help").click()
+            expect(page.locator("#course-arcade-help")).to_have_attribute("open", "")
+            page.evaluate("delete visualViewport.height")
             page.locator("#course-arcade-example").click()
             expect(page.locator("#bps-example-dialog")).to_be_visible()
             page.locator("#bps-example-close").click()
             expect(page.locator("#bps-example-dialog")).to_be_hidden()
+            editor = page.locator(".CodeMirror")
+            editor.evaluate("""el => el.CodeMirror.setValue('print("test")')""")
+            page.locator("#course-arcade-action").click()
+            expect(page.locator("#course-arcade-feedback")).to_contain_text("Store the result in report", timeout=55000)
+            editor.evaluate("""(el, code) => el.CodeMirror.setValue(code)""",
+                            'report = f"{specimen}: {fields} fields"\nprint(report)')
+            page.locator("#course-arcade-action").click()
+            expect(page.locator("#course-arcade-action")).to_have_text("Next", timeout=55000)
+            page.locator("#course-arcade-action").click()
+            expect(page.locator("#course-arcade-position")).to_contain_text("2 /")
             page.locator("#nav-toggle").click()
             page.locator("#bps-chapter-select").select_option("P04")
             expect(page.locator("#course-arcade-position")).to_contain_text("P04")
