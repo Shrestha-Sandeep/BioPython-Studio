@@ -150,8 +150,27 @@
         <h2 id="phase-title">Your lesson will appear here</h2>
         <p id="phase-description">A concise explanation and a single task will appear when lessons are added.</p>
       </div>
+      <section id="course-arcade" hidden aria-labelledby="course-arcade-title">
+        <p id="course-arcade-position"></p>
+        <h2 id="course-arcade-title" tabindex="-1"></h2>
+        <p id="course-arcade-task"></p>
+        <details id="course-arcade-inputs" hidden><summary>Inputs</summary><pre id="course-arcade-input-values"></pre></details>
+        <p id="course-arcade-feedback" role="status" hidden></p>
+        <div class="course-arcade-actions">
+          <button id="course-arcade-action" class="run-button" type="button"></button>
+          <button id="course-arcade-example" class="subtle-button" type="button" aria-haspopup="dialog" hidden>▶ Watch chapter example</button>
+          <button id="course-arcade-skip" class="subtle-button" type="button">Skip for now</button>
+          <button id="course-arcade-practice" class="subtle-button" type="button" hidden>Try challenge</button>
+          <button id="course-arcade-transfer" class="subtle-button" type="button" hidden>Try a fresh challenge</button>
+          <button id="course-arcade-review" class="subtle-button" type="button" hidden>Review a skill</button>
+        </div>
+        <details id="course-arcade-help">
+          <summary>Show me how</summary>
+          <p id="course-arcade-help-text"></p>
+          <pre id="course-arcade-help-code"></pre>
+        </details>
+      </section>
       <section id="first-exercise" hidden aria-labelledby="first-exercise-step">
-        <progress id="arcade-progress" max="5" aria-label="Challenge progress" hidden></progress>
         <h2 id="first-exercise-step" tabindex="-1"></h2>
         <p id="first-exercise-action"></p>
         <p><button id="guided-example-trigger" class="subtle-button" type="button" aria-haspopup="dialog" hidden>▶ Watch example</button></p>

@@ -298,90 +298,36 @@ body:not(.first-exercise-active) #first-exercise-feedback { display: none; }
   border-radius: 6px;
   padding: 4px;
 }
-body[data-arcade-screen] #lesson {
-  background: var(--surface);
-  border-color: var(--line);
-}
-body[data-arcade-screen] #first-exercise { display: block; }
-body[data-arcade-screen] #arcade-progress {
-  display: block;
-  width: min(9rem, 100%);
-  height: 6px;
-  margin-bottom: 12px;
-  accent-color: var(--lesson-blue);
-}
-body[data-arcade-screen] .first-exercise-controls { margin-top: 12px; }
-body[data-arcade-screen] #first-exercise-next {
-  position: fixed;
-  inset: auto max(16px, calc((100vw - 600px) / 2)) calc(var(--arcade-viewport-bottom, 0px) + max(12px, env(safe-area-inset-bottom))) auto;
-  width: min(600px, calc(100vw - 32px));
-  min-height: 48px;
-  z-index: 4;
-  color: #071321;
-  background: #64daf8;
-  box-shadow: 0 3px 14px #0005;
-}
-body[data-arcade-screen] .main { padding-bottom: 78px; }
-body[data-arcade-screen="start"] #first-exercise-action {
-  font-size: clamp(20px, 4vw, 36px);
-  font-weight: 700;
-}
-body.first-exercise-active[data-arcade-screen="start"][data-mobile-pane] #workspace-grid,
-body.first-exercise-active[data-arcade-screen="start"][data-mobile-pane] #output-panel,
-body.first-exercise-active[data-arcade-screen="editor"][data-mobile-pane] #output-panel,
-body.first-exercise-active[data-arcade-screen="result"][data-mobile-pane] #workspace-grid,
-body[data-arcade-screen="result"] #first-exercise-action,
-body[data-arcade-screen="result"] #first-exercise-why { display: none !important; }
-body[data-arcade-screen="result"]:has(#first-exercise-feedback[data-tone="correct"]) #first-exercise-next {
-  background: #85ecae;
-}
 @media (max-width: 720px) {
   #exercise-skin, #exercise-sound { font-size: 11px; }
 }
 
-/* Arcade uses flat surfaces and reserves color for progress, actions and feedback. */
-body[data-arcade-screen] #lesson,
-body.first-exercise-active[data-arcade-screen] #output-panel,
-body.first-exercise-active[data-arcade-screen] #output-panel:has(#first-exercise-feedback[data-tone="correct"]:not([hidden])) {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-body[data-arcade-screen] .page-top,
-body[data-arcade-screen] #output-panel .output-header {
-  display: none;
-}
-body[data-arcade-screen] #first-exercise {
-  padding: 18px 0 8px;
-}
-body[data-arcade-screen] #first-exercise-step {
-  color: var(--muted);
-  font-weight: 500;
-}
-body[data-arcade-screen] #first-exercise-feedback {
-  background: transparent;
-  margin: 0;
-  padding: 0;
-  font-size: clamp(18px, 2.5vw, 26px);
-}
-body[data-arcade-screen] #output-body {
-  padding-inline: 0;
-}
-body[data-arcade-screen] #output-placeholder {
-  font-size: 15px;
-}
-body[data-arcade-screen] .CodeMirror {
-  --task-background: transparent;
-}
-body[data-arcade-screen] #first-exercise-next {
-  box-shadow: none;
-}
-
+.course-arcade-active .lesson-strip,
+.course-arcade-active #phase-panel,
+.course-arcade-active #guided-nav,
+.course-arcade-active #run-button,
+.course-arcade-active #p01-check,
+.course-arcade-active .page-top { display: none; }
+#course-arcade { padding: 14px 17px; }
+#course-arcade h2 { margin: 0 0 6px; font-size: clamp(17px, 3vw, 22px); }
+#course-arcade p { margin: 0 0 8px; line-height: 1.5; }
+#course-arcade-position { color: var(--muted); font-size: 12px; }
+.course-arcade-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#course-arcade-help { margin-top: 9px; }
+#course-arcade-help pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#course-arcade-feedback[data-outcome="passed"],
+#course-arcade-feedback[data-outcome="assisted"] { color: var(--green); }
+#course-arcade-action { background: #64daf8; color: #071321; min-height: 44px; }
 @media (max-width: 720px) {
-  body.arcade-inline-button[data-arcade-screen] #first-exercise-next {
-    position: static;
-    width: 100%;
+  body.course-arcade-active[data-mobile-pane="result"] .workspace-grid .editor,
+  body.course-arcade-active[data-mobile-pane="code"] #output-panel {
+    display: revert !important;
   }
+  body.course-arcade-active #output-body { min-height: 80px; }
+  body.course-arcade-active:not(.arcade-inline-button) #course-arcade-action {
+    position: fixed;
+    inset: auto 16px calc(var(--arcade-viewport-bottom, 0px) + max(12px, env(safe-area-inset-bottom)));
+    z-index: 4;
+  }
+  body.course-arcade-active .main { padding-bottom: 78px; }
 }
-
-body[data-arcade-screen="result"] #guided-example-trigger { display: none; }

@@ -15,7 +15,7 @@
   let skin = "studio";
   let sound = false;
   let audioContext;
-  let arcadeScreen = "start";
+  let courseOutcome = "";
   let openArcadeOnLoad = new URLSearchParams(location.search).get("arcade") === "1";
   let firstStep = 0;
   let completedAction = false;
@@ -100,6 +100,7 @@
     updateRuntime();
     syncMobileViews();
     renderFirstExercise();
+    enterArcadePractice();
     save();
     refreshEditor();
   }
@@ -123,21 +124,105 @@
     chime.start(now);
     chime.stop(now + 0.25);
   }
+  function courseArcadeActive() {
+    return skin === "arcade" && view === "learn" && !!current;
+  }
+  function enterArcadePractice(force = false) {
+    if (courseArcadeActive() && current.phase === "learn" && current.practice && (force || !current.edited)) {
+      $("tab-" + current.practice).click();
+    }
+  }
+  function selectArcadeGoal(index) {
+    const select = $("p01-goal-select");
+    select.value = String(index);
+    select.dispatchEvent(new Event("change", {bubbles:true}));
+    $("course-arcade-title").focus({preventScroll:true});
+  }
+  function renderCourseArcade() {
+    const active = courseArcadeActive();
+    $("course-arcade").hidden = !active;
+    body.classList.toggle("course-arcade-active", active);
+    if (!active) return;
+
+    $("course-arcade-position").textContent = current.chapterId + " · " +
+      (current.goalIndex + 1) + " / " + current.goalCount;
+    $("course-arcade-title").textContent = current.title;
+    $("course-arcade-task").textContent = current.description;
+    $("course-arcade-inputs").hidden = !current.inputs;
+    $("course-arcade-input-values").textContent = current.inputs;
+    $("course-arcade-help-text").textContent = current.nudge;
+    $("course-arcade-help-code").textContent = current.example;
+    $("course-arcade-help-code").hidden = !current.example;
+    const passed = ["passed", "assisted"].includes(courseOutcome);
+    const hasNext = current.goalIndex + 1 < current.goalCount;
+    const action = $("course-arcade-action");
+    action.textContent = passed && hasNext ? "Next" :
+      courseOutcome === "runtime" ? "Retry run" : current.checkable ? "Run & check" : "Run";
+    const busy = window.BioPythonArcadeCourse?.isBusy();
+    action.disabled = !!busy;
+    $("course-arcade-skip").hidden = !hasNext || passed;
+    $("course-arcade-skip").disabled = !!busy;
+    $("course-arcade-practice").hidden = current.phase !== "learn" || !current.practice;
+    $("course-arcade-practice").disabled = !!busy;
+    $("course-arcade-transfer").hidden = !passed || !current.transfer;
+    $("course-arcade-transfer").disabled = !!busy;
+    $("course-arcade-review").hidden = current.reviewIndex < 0;
+    $("course-arcade-review").disabled = !!busy;
+  }
+  $("course-arcade-action").addEventListener("click", () => {
+    prepareSound();
+    if (["passed", "assisted"].includes(courseOutcome) && current.goalIndex + 1 < current.goalCount) {
+      selectArcadeGoal(current.goalIndex + 1);
+    } else {
+      (current.checkable ? $("p01-check") : $("run-button")).click();
+    }
+  });
+  $("course-arcade-skip").addEventListener("click", () => {
+    window.BioPythonArcadeCourse?.skip();
+    selectArcadeGoal(current.goalIndex + 1);
+  });
+  $("course-arcade-practice").addEventListener("click", () => enterArcadePractice(true));
+  $("course-arcade-transfer").addEventListener("click", () => $("tab-prove").click());
+  $("course-arcade-review").addEventListener("click", () => selectArcadeGoal(current.reviewIndex));
+  $("course-arcade-help").addEventListener("toggle", event => {
+    if (event.target.open && courseArcadeActive()) window.BioPythonArcadeCourse?.markHelp();
+  });
+  document.addEventListener("bps:course-code-change", () => {
+    if (current?.phase === "learn") current.edited = true;
+    if (!courseArcadeActive() || !courseOutcome) return;
+    courseOutcome = "";
+    $("course-arcade-feedback").hidden = true;
+    renderCourseArcade();
+  });
+  document.addEventListener("bps:arcade-check", event => {
+    if (!courseArcadeActive()) return;
+    const {outcome, advice} = event.detail;
+    courseOutcome = outcome;
+    const feedback = $("course-arcade-feedback");
+    const messages = {
+      passed: "Passed · your code worked on the practice inputs.",
+      assisted: "Practiced with help · your code worked on the practice inputs.",
+      retry: advice || "Check the first mismatch below and try again.",
+      empty: "Write some Python first.",
+      runtime: "Python didn’t finish. Try running it again."
+    };
+    feedback.textContent = messages[outcome];
+    feedback.dataset.outcome = outcome;
+    feedback.hidden = false;
+    if (outcome !== "runtime" && outcome !== "empty") playFeedback(["passed","assisted"].includes(outcome));
+    renderCourseArcade();
+  });
   function renderFirstExercise() {
-    const visible = view === "learn" && current?.chapterId === "P01" &&
+    const visible = skin === "studio" && view === "learn" && current?.chapterId === "P01" &&
       current.goalIndex === 0 && current.phase !== "prove";
     $("first-exercise").hidden = !visible;
     body.classList.toggle("first-exercise-active", visible);
-    const arcade = visible && skin === "arcade";
-    if (arcade) body.dataset.arcadeScreen = arcadeScreen;
-    else delete body.dataset.arcadeScreen;
     $("exercise-skin").hidden = !current || view !== "learn";
     $("exercise-skin").value = skin;
-    $("exercise-sound").hidden = !visible;
+    $("exercise-sound").hidden = !visible && !courseArcadeActive();
     $("exercise-sound").textContent = sound ? "Sound on" : "Sound off";
     $("exercise-sound").setAttribute("aria-pressed", String(sound));
-    $("arcade-progress").hidden = !arcade;
-    $("arcade-progress").value = firstStep + 1;
+    renderCourseArcade();
     if (!visible) return;
 
     const [title, instruction] = firstSteps[firstStep];
@@ -152,12 +237,9 @@
     const next = $("first-exercise-next");
     next.textContent = firstStep === 4 ? (completedAction ? "Next task" : "Check my work") :
       runStep && !completedAction ? "Run code" : "Next step";
-    if (arcade && arcadeScreen === "start") next.textContent = "Start";
-    if (arcade && arcadeScreen === "result") next.textContent = completedAction ? "Next" : "Try again";
-    next.disabled = (!arcade || arcadeScreen === "editor") && (runStep || firstStep === 4) && !completedAction && action.disabled;
+    next.disabled = (runStep || firstStep === 4) && !completedAction && action.disabled;
   }
   function showFirstStep(step) {
-    arcadeScreen = "start";
     firstStep = step;
     completedAction = false;
     $("first-exercise-feedback").hidden = true;
@@ -189,11 +271,15 @@
     if (!next || typeof next.title !== "string") return;
     const task = next.chapterId + ":" + next.goalIndex + ":" + next.phase;
     current = next;
+    if (task !== lastTask) {
+      courseOutcome = "";
+      $("course-arcade-feedback").hidden = true;
+      $("course-arcade-help").open = false;
+    }
     if (next.chapterId === "P01" && next.goalIndex === 0 && task !== lastTask) {
       let savedStep;
       try { savedStep = parseInt(localStorage.getItem(KEY + ".p01-first-step"), 10); }
       catch { /* Use the phase's initial step. */ }
-      arcadeScreen = "start";
       firstStep = next.phase === "apply"
         ? (savedStep === 4 ? 4 : 3)
         : ([0, 1, 2].includes(savedStep) ? savedStep : 0);
@@ -208,6 +294,9 @@
     // Every new phase/task starts with its code, not the previous phase's output.
     if (lastTask && lastTask !== task && view === "learn") setMobilePane("code");
     lastTask = task;
+    if (courseArcadeActive() && next.phase === "learn" && next.practice) queueMicrotask(() => {
+      if (current === next) enterArcadePractice();
+    });
     if (openArcadeOnLoad) {
       openArcadeOnLoad = false;
       queueMicrotask(() => {
@@ -250,21 +339,7 @@
   });
   $("exercise-skin").addEventListener("change", event => {
     skin = event.target.value;
-    if (skin === "arcade" && current?.chapterId !== "P01") {
-      document.querySelector('[data-stage="Python"]')?.click();
-      const chapter = $("bps-chapter-select");
-      if (chapter && chapter.value !== "P01") {
-        chapter.value = "P01";
-        chapter.dispatchEvent(new Event("change", {bubbles:true}));
-      }
-    }
-    if (skin === "arcade" && current?.chapterId === "P01" &&
-        (current.goalIndex !== 0 || current.phase === "prove")) {
-      const goal = $("p01-goal-select");
-      goal.value = "0";
-      goal.dispatchEvent(new Event("change", {bubbles:true}));
-    }
-    arcadeScreen = "start";
+    if (skin === "arcade") enterArcadePractice();
     save();
     renderFirstExercise();
     refreshEditor();
@@ -277,12 +352,6 @@
   });
   $("first-exercise-next").addEventListener("click", () => {
     prepareSound();
-    if (skin === "arcade" && (arcadeScreen === "start" || (arcadeScreen === "result" && !completedAction))) {
-      arcadeScreen = "editor";
-      renderFirstExercise();
-      refreshEditor();
-      return;
-    }
     if ((firstStep === 1 || firstStep === 2) && !completedAction) {
       $("run-button").click();
     } else if (firstStep === 4) {
@@ -317,10 +386,8 @@
     }
     feedback.dataset.tone = completedAction ? "correct" : expected === "run" && !event.detail.passed ? "error" : "retry";
     feedback.hidden = false;
-    arcadeScreen = "result";
     playFeedback(completedAction);
     renderFirstExercise();
-    if (skin === "arcade") $("first-exercise-next").focus({preventScroll:true});
   });
   const firstExerciseObserver = new MutationObserver(renderFirstExercise);
   firstExerciseObserver.observe($("run-button"), {attributes:true, attributeFilter:["disabled"]});

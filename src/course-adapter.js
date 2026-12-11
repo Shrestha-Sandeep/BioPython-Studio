@@ -73,7 +73,11 @@ function save(){
 }
 window.BioPythonP01={
  ownsEditor:()=>active(),
- onEditorChange:code=>{if(active()){state.drafts[key()]=code;save();}}
+ onEditorChange:code=>{
+  if(!active())return;
+  state.drafts[key()]=code;save();
+  document.dispatchEvent(new Event("bps:course-code-change"));
+ }
 };
 function remember(){if(active())state.drafts[key()]=bridge()?.readCode()??"";save();}
 function status(message){
@@ -104,7 +108,7 @@ function output(message,failed=false,figures=[]){
 }
 function progress(value){
  const k=key(),previous=state.progress[k]||{attempts:0,hints_used:false};
- state.progress[k]={attempts:previous.attempts+1,hints_used:previous.hints_used||!!state.hints[k],status:value,last_attempt:new Date().toISOString(),note:"Public practice checks are not independent/retained mastery evidence."};save();
+ state.progress[k]={attempts:previous.attempts+1,best_pass:previous.best_pass || (value.endsWith("passed")?value:null),hints_used:previous.hints_used||!!state.hints[k],status:value,last_attempt:new Date().toISOString(),note:"Public practice checks are not independent/retained mastery evidence."};save();
 }
 function showHints(){
  const hints=goal()?.hints[state.phase]||[],shown=state.hints[key()]||0;
@@ -164,7 +168,36 @@ function render(){
  el("page-title").textContent=g.title;
  el("page-subtitle").textContent="";
  save();
- document.dispatchEvent(new CustomEvent("bps:lesson-change",{detail:{title:g.title,phase:state.phase,goalIndex:state.goal,goalCount:goals().length,chapterId:activeId,stage:stageOf(activeId)}}));
+ const practice=["apply","prove"].find(phase=>g.phases[phase]?.public_checks?.length);
+ const reviewIndex=goals().findIndex((item,index)=>index!==state.goal && ["apply","prove"].some(phase=>{
+  const record=state.progress[item.id+":"+phase];
+  return record && ["skipped","guided","needs_review"].includes(record.status);
+ }));
+ document.dispatchEvent(new CustomEvent("bps:lesson-change",{detail:{
+  title:g.title,phase:state.phase,goalIndex:state.goal,goalCount:goals().length,chapterId:activeId,stage:stageOf(activeId),
+  goalId:g.id,practice,edited:hasDraft && state.drafts[key()]!==t.starter_code,checkable:!!t.public_checks?.length,description:t.description,
+  transfer:state.phase!=="prove" && !!g.phases.prove?.public_checks?.length,
+  inputs:Object.entries(t.preview_inputs||{}).map(([name,value])=>name+" = "+pyLiteral(value)).join("\n"),
+  nudge:g.hints?.[state.phase]?.[0] || g.why,
+  example:g.worked_example?.code || "",reviewIndex
+ }}));
+}
+window.BioPythonArcadeCourse={
+ markHelp(){
+  if(!active() || state.phase==="learn")return;
+  state.hints[key()]=Math.max(1,state.hints[key()]||0);
+  save();
+ },
+ skip(){
+  if(!active() || busy)return;
+  const phase=["apply","prove"].find(name=>goal().phases[name]?.public_checks?.length) || state.phase;
+  const id=goal().id+":"+phase;
+  if(!state.progress[id]){state.progress[id]={attempts:0,status:"skipped"};save();}
+ },
+ isBusy:()=>busy
+};
+function publishArcadeCheck(outcome, advice=""){
+ document.dispatchEvent(new CustomEvent("bps:arcade-check",{detail:{outcome,advice}}));
 }
 function chooseGoal(n){
  if(!chapter||n<0||n>=goals().length)return;
@@ -243,12 +276,13 @@ async function check(){
  if(!cases.length){output("This activity has no automatic coding check. Continue to Prove.",false);return;}
  if(!hasExecutableCode(code)){
   output("Write your Python solution below the task comments before checking.");
-  status("Awaiting learner code");firstExerciseResult("check",false);return;
+  status("Awaiting learner code");publishArcadeCheck("empty");firstExerciseResult("check",false);return;
  }
  const result=await send("check",{code,cases});
  if(!active()||key()!==k)return;
- if(!result.ok){output(result.error,true);status("Python unavailable");firstExerciseResult("check",false);return;}
+ if(!result.ok){output(result.error,true);status("Python unavailable");publishArcadeCheck("runtime");firstExerciseResult("check",false);return;}
  const r=result.results||[];
+ if(!r.length){output("No check results were returned. Try again.",true);publishArcadeCheck("runtime");return;}
  const bad=r.findIndex(x=>x.traceback||x.checks.some(y=>!y.passed));
  if(bad>=0){
   const item=r[bad],f=item.checks.find(x=>!x.passed);
@@ -260,6 +294,7 @@ async function check(){
   const inputLines=Object.entries(cases[bad].inputs||{}).map(([name,value])=>name+" = "+pyLiteral(value)).join("\n");
   output("Test input (Python):\n"+inputLines+"\n"+reason+"\n\nDiagnostic: "+advice,true);
   if(key()===k)progress("needs_review");
+  publishArcadeCheck("retry",advice);
  }else{
   let classification=state.hints[k]?"guided":"practice_passed";
   const g=goal();
@@ -276,6 +311,7 @@ async function check(){
     (g?.id.endsWith("-REVIEW")?"\nResult: "+(classification==="delayed_practice_passed"?"delayed practice recorded":"early review practice recorded")+".":""));
   if(key()===k)progress(classification);
   el("p01-evidence").textContent="Last attempt: "+classification.replaceAll("_"," ");
+  publishArcadeCheck(state.hints[k]?"assisted":"passed");
  }
  firstExerciseResult("check",bad<0);
  status("Python 3 · practice checks");

@@ -57,12 +57,10 @@ def check_browser():
                 page.locator("#p01-goal-select").wait_for(state="attached", timeout=30000)
                 page.wait_for_function("document.getElementById('run-button').disabled === false")
                 assert page.locator("body").get_attribute("data-ui-view") == "learn"
-                assert page.locator("#phase-panel").is_visible(), f"Guided task not visible at {width}px"
-                assert page.locator("#guided-nav").is_visible()
-                assert page.locator("#guided-position").inner_text() == "Task 1 / 9"
+                assert page.locator("#first-exercise").is_visible(), f"First guided task not visible at {width}px"
                 assert page.locator("#page-title").inner_text().strip() != "Python workspace"
-                assert page.locator("header").inner_text().find("Studio") == -1
-                assert page.locator("header").inner_text().find("IDE") == -1
+                assert page.locator("#exercise-skin").input_value() == "studio"
+                assert page.locator("#top-section").inner_text() == "Python"
                 assert page.locator(".CodeMirror").count() == 1
                 assert page.locator("#view-learn").get_attribute("aria-pressed") == "true"
                 assert page.locator("#view-explore").get_attribute("aria-pressed") == "false"
@@ -72,20 +70,24 @@ def check_browser():
                 if width in (390, 1440):
                     page.screenshot(path=str(SHOTS / f"learn-start-{width}.png"), full_page=True)
 
-                # Back/Next move through existing Learn, Apply and Prove phases without granting mastery.
+                # Later tasks retain the existing navigation and do not grant mastery.
+                if mobile:
+                    page.locator("#nav-toggle").click()
+                page.locator("#p01-goal-select").select_option("1")
+                if mobile:
+                    page.locator("#nav-toggle").click()
+                assert page.locator("#guided-position").inner_text() == "Task 2 / 9"
                 page.locator("#guided-next").click()
                 assert page.locator("#tab-apply").get_attribute("aria-selected") == "true"
                 page.locator("#guided-next").click()
                 assert page.locator("#tab-prove").get_attribute("aria-selected") == "true"
                 page.locator("#guided-next").click()
-                assert page.locator("#p01-goal-select").input_value() == "1"
+                assert page.locator("#p01-goal-select").input_value() == "2"
                 assert page.locator("#tab-learn").get_attribute("aria-selected") == "true"
-                assert page.locator("#guided-position").inner_text() == "Task 2 / 9"
                 page.locator("#guided-back").click()
-                assert page.locator("#p01-goal-select").input_value() == "0"
-                assert page.locator("#tab-prove").get_attribute("aria-selected") == "true"
+                assert page.locator("#p01-goal-select").input_value() == "1"
                 state = page.evaluate("() => JSON.parse(localStorage.getItem('biopython.p01.v1'))")
-                assert state["goal"] == 0 and state["phase"] == "prove"
+                assert state["goal"] == 1 and state["phase"] == "prove"
                 assert not any(k.endswith(":prove") for k in state.get("progress",{})), "Navigation must not grant mastery"
 
                 # Switching views must never replace the code or detach the real Python runner.
