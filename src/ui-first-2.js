@@ -16,6 +16,7 @@
   let sound = false;
   let audioContext;
   let arcadeScreen = "start";
+  let openArcadeOnLoad = new URLSearchParams(location.search).get("arcade") === "1";
   let firstStep = 0;
   let completedAction = false;
   const firstSteps = [
@@ -130,7 +131,7 @@
     const arcade = visible && skin === "arcade";
     if (arcade) body.dataset.arcadeScreen = arcadeScreen;
     else delete body.dataset.arcadeScreen;
-    $("exercise-skin").hidden = !visible;
+    $("exercise-skin").hidden = !current || view !== "learn";
     $("exercise-skin").value = skin;
     $("exercise-sound").hidden = !visible;
     $("exercise-sound").textContent = sound ? "Sound on" : "Sound off";
@@ -207,6 +208,14 @@
     // Every new phase/task starts with its code, not the previous phase's output.
     if (lastTask && lastTask !== task && view === "learn") setMobilePane("code");
     lastTask = task;
+    if (openArcadeOnLoad) {
+      openArcadeOnLoad = false;
+      queueMicrotask(() => {
+        setView("learn");
+        $("exercise-skin").value = "arcade";
+        $("exercise-skin").dispatchEvent(new Event("change"));
+      });
+    }
   }
   function move(direction) {
     if (!current || !["learn", "apply", "prove"].includes(current.phase)) return;
@@ -241,6 +250,20 @@
   });
   $("exercise-skin").addEventListener("change", event => {
     skin = event.target.value;
+    if (skin === "arcade" && current?.chapterId !== "P01") {
+      document.querySelector('[data-stage="Python"]')?.click();
+      const chapter = $("bps-chapter-select");
+      if (chapter && chapter.value !== "P01") {
+        chapter.value = "P01";
+        chapter.dispatchEvent(new Event("change", {bubbles:true}));
+      }
+    }
+    if (skin === "arcade" && current?.chapterId === "P01" &&
+        (current.goalIndex !== 0 || current.phase === "prove")) {
+      const goal = $("p01-goal-select");
+      goal.value = "0";
+      goal.dispatchEvent(new Event("change", {bubbles:true}));
+    }
     arcadeScreen = "start";
     save();
     renderFirstExercise();
