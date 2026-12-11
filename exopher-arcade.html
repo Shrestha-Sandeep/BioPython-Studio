@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exopher Arcade · BioPython Studio</title>
+  <script type="module" src="./src/exopher-arcade.mjs"></script>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #0c1422; color: #eef4fb; }
+    body { margin: 0; }
+    main { max-width: 46rem; margin: auto; padding: 1.25rem clamp(1rem, 5vw, 2rem) 2rem; }
+    header, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+    header { justify-content: space-between; }
+    a, summary { color: #80dbf4; }
+    button, summary { cursor: pointer; }
+    h1 { font-size: clamp(1.7rem, 6vw, 2.5rem); margin-block: 1.25rem .4rem; }
+    section > p { line-height: 1.55; }
+    pre, textarea { font: 16px/1.5 ui-monospace, monospace; background: #172335; color: inherit; border: 1px solid #3a516c; border-radius: .6rem; padding: .8rem; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    textarea { display: block; width: 100%; min-height: 10rem; resize: vertical; margin-block: .4rem 1rem; }
+    button { font: inherit; color: inherit; background: transparent; padding: .65rem .85rem; border: 1px solid #58718d; border-radius: .5rem; min-height: 44px; }
+    button.primary { background: #77dcf8; border-color: transparent; color: #06121e; font-weight: 700; }
+    button:disabled { opacity: .65; cursor: wait; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-visible { outline: 2px solid #a6eafa; outline-offset: 3px; }
+    #position, .note { color: #a9bad0; }
+    #feedback[data-tone="pass"] { color: #8aefb5; }
+    #feedback[data-tone="retry"] { color: #ffd28e; }
+    #help { border-left: 2px solid #80dbf4; padding-left: .85rem; margin-bottom: 1rem; }
+    #progress { margin-top: 1.5rem; }
+    #skills li { margin-bottom: .65rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="./?arcade=1">BioPython Studio</a>
+      <span>Exopher Arcade</span>
+      <span id="position"></span>
+    </header>
+    <section id="challenge" aria-labelledby="title">
+      <h1 id="title" tabindex="-1"></h1>
+      <p class="note">Practice dataset with invented counts.</p>
+      <p id="task"></p>
+      <pre id="example" aria-label="Example input"></pre>
+      <label for="code">Python code</label>
+      <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div id="help" hidden>
+        <p id="explanation"></p>
+        <pre id="help-code" aria-label="Worked example"></pre>
+      </div>
+      <p id="feedback" role="status" hidden></p>
+      <div class="actions">
+        <button id="check" class="primary" type="button">Check my code</button>
+        <button id="next" class="primary" type="button" hidden>Next skill</button>
+        <button id="show-help" type="button" aria-controls="help" aria-expanded="false">Show me how</button>
+        <button id="skip" type="button">Skip</button>
+      </div>
+    </section>
+    <section id="complete" hidden aria-labelledby="complete-title">
+      <h1 id="complete-title" tabindex="-1">Path summary</h1>
+      <p>Review any skill below.</p>
+    </section>
+    <details id="progress">
+      <summary>Skill progress</summary>
+      <ul id="skills"></ul>
+    </details>
+  </main>
+</body>
+</html>
