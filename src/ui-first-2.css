@@ -175,3 +175,213 @@ body.nav-collapsed .app-layout.reference-open { grid-template-columns:minmax(0,1
 /* Legacy ?lab=advanced links retain their former Microscopy mode;
    the main app has a directly accessible Advanced research topic instead. */
 .course-link[hidden] { display:none; }
+
+/* Make the exercise instruction easy to spot in either editor theme. */
+.CodeMirror {
+  --task-label: #ffd180;
+  --task-background: rgba(255, 190, 85, .12);
+}
+[data-theme="light"] .CodeMirror {
+  --task-label: #784700;
+  --task-background: rgba(172, 100, 0, .10);
+}
+.CodeMirror pre.CodeMirror-line:has(.cm-comment.cm-task-label) {
+  background: var(--task-background);
+}
+.CodeMirror .cm-comment.cm-task-label {
+  color: var(--task-label);
+  font-weight: 700;
+}
+.CodeMirror .cm-comment.cm-task-instruction {
+  color: var(--text);
+}
+
+.first-exercise-active .lesson-strip,
+.first-exercise-active #phase-panel,
+.first-exercise-active #guided-nav,
+.first-exercise-active #run-button,
+.first-exercise-active #p01-check {
+  display: none;
+}
+body.first-exercise-active {
+  --lesson-blue: #83caff;
+  --lesson-blue-bg: #122e49;
+  --result-correct: #a4efbb;
+  --result-correct-bg: #153329;
+  --result-retry: #ffd180;
+  --result-retry-bg: #392b16;
+  --result-error: #ffc0c5;
+  --result-error-bg: #41242c;
+}
+body.first-exercise-active[data-theme="light"] {
+  --lesson-blue: #124e88;
+  --lesson-blue-bg: #e8f4ff;
+  --result-correct: #12552e;
+  --result-correct-bg: #e6f7ec;
+  --result-retry: #684300;
+  --result-retry-bg: #fff3d8;
+  --result-error: #912738;
+  --result-error-bg: #ffeef0;
+}
+.first-exercise-active #lesson {
+  background: var(--lesson-blue-bg);
+  border-color: color-mix(in srgb, var(--lesson-blue) 30%, var(--lesson-blue-bg));
+}
+#first-exercise { padding: 14px 17px; }
+#first-exercise:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 16px;
+}
+#first-exercise > :not(.first-exercise-controls) { grid-column: 1; }
+#first-exercise .first-exercise-controls {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  align-self: center;
+  justify-content: flex-end;
+}
+#first-exercise-step, #first-exercise-why summary { color: var(--lesson-blue); }
+#first-exercise-hint-note { color: var(--result-retry); }
+body:not(.first-exercise-active) #first-exercise-feedback { display: none; }
+.first-exercise-active #output-panel { margin-top: 12px; }
+.first-exercise-active #vertical-resizer { display: none; }
+.first-exercise-active #output-body {
+  height: auto;
+  min-height: 60px;
+  max-height: 230px;
+}
+#first-exercise-feedback[data-tone="correct"] {
+  --feedback-color: var(--result-correct);
+  --feedback-bg: var(--result-correct-bg);
+}
+#first-exercise-feedback[data-tone="retry"] {
+  --feedback-color: var(--result-retry);
+  --feedback-bg: var(--result-retry-bg);
+}
+#first-exercise-feedback[data-tone="error"] {
+  --feedback-color: var(--result-error);
+  --feedback-bg: var(--result-error-bg);
+}
+.first-exercise-active #first-exercise-feedback {
+  padding: 8px 11px;
+  margin: 8px 12px 0;
+  border-radius: 6px;
+  background: var(--feedback-bg);
+  color: var(--feedback-color);
+  font-weight: 650;
+}
+.first-exercise-active #output-panel:has(#first-exercise-feedback[data-tone="correct"]:not([hidden])) {
+  background: var(--result-correct-bg);
+}
+@media (max-width: 720px) {
+  #first-exercise:not([hidden]) { display: block; }
+  #first-exercise .first-exercise-controls { justify-content: flex-start; }
+  body.first-exercise-active .mobile-workspace-tabs { display: none; }
+  body.first-exercise-active[data-mobile-pane] #output-panel,
+  body.first-exercise-active[data-mobile-pane] .workspace-grid .editor {
+    display: revert !important;
+  }
+}
+#first-exercise h2 { font-size: 15px; margin: 0 0 5px; }
+#first-exercise p { margin: 0 0 9px; line-height: 1.5; }
+#first-exercise details { margin-bottom: 8px; color: var(--muted); }
+#first-exercise summary { cursor: pointer; }
+#first-exercise details p { margin: 5px 0 0; }
+.first-exercise-controls { display: flex; flex-wrap: wrap; gap: 7px; }
+#first-exercise-next { margin-left: auto; }
+
+#exercise-skin {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px;
+}
+body[data-arcade-screen] #lesson {
+  background: var(--surface);
+  border-color: var(--line);
+}
+body[data-arcade-screen] #first-exercise { display: block; }
+body[data-arcade-screen] #arcade-progress {
+  display: block;
+  width: min(9rem, 100%);
+  height: 6px;
+  margin-bottom: 12px;
+  accent-color: var(--lesson-blue);
+}
+body[data-arcade-screen] .first-exercise-controls { margin-top: 12px; }
+body[data-arcade-screen] #first-exercise-next {
+  position: fixed;
+  inset: auto max(16px, calc((100vw - 600px) / 2)) calc(var(--arcade-viewport-bottom, 0px) + max(12px, env(safe-area-inset-bottom))) auto;
+  width: min(600px, calc(100vw - 32px));
+  min-height: 48px;
+  z-index: 4;
+  color: #071321;
+  background: #64daf8;
+  box-shadow: 0 3px 14px #0005;
+}
+body[data-arcade-screen] .main { padding-bottom: 78px; }
+body[data-arcade-screen="start"] #first-exercise-action {
+  font-size: clamp(20px, 4vw, 36px);
+  font-weight: 700;
+}
+body.first-exercise-active[data-arcade-screen="start"][data-mobile-pane] #workspace-grid,
+body.first-exercise-active[data-arcade-screen="start"][data-mobile-pane] #output-panel,
+body.first-exercise-active[data-arcade-screen="editor"][data-mobile-pane] #output-panel,
+body.first-exercise-active[data-arcade-screen="result"][data-mobile-pane] #workspace-grid,
+body[data-arcade-screen="result"] #first-exercise-action,
+body[data-arcade-screen="result"] #first-exercise-why { display: none !important; }
+body[data-arcade-screen="result"]:has(#first-exercise-feedback[data-tone="correct"]) #first-exercise-next {
+  background: #85ecae;
+}
+@media (max-width: 720px) {
+  #exercise-skin, #exercise-sound { font-size: 11px; }
+}
+
+/* Arcade uses flat surfaces and reserves color for progress, actions and feedback. */
+body[data-arcade-screen] #lesson,
+body.first-exercise-active[data-arcade-screen] #output-panel,
+body.first-exercise-active[data-arcade-screen] #output-panel:has(#first-exercise-feedback[data-tone="correct"]:not([hidden])) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+body[data-arcade-screen] .page-top,
+body[data-arcade-screen] #output-panel .output-header {
+  display: none;
+}
+body[data-arcade-screen] #first-exercise {
+  padding: 18px 0 8px;
+}
+body[data-arcade-screen] #first-exercise-step {
+  color: var(--muted);
+  font-weight: 500;
+}
+body[data-arcade-screen] #first-exercise-feedback {
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  font-size: clamp(18px, 2.5vw, 26px);
+}
+body[data-arcade-screen] #output-body {
+  padding-inline: 0;
+}
+body[data-arcade-screen] #output-placeholder {
+  font-size: 15px;
+}
+body[data-arcade-screen] .CodeMirror {
+  --task-background: transparent;
+}
+body[data-arcade-screen] #first-exercise-next {
+  box-shadow: none;
+}
+
+@media (max-width: 720px) {
+  body.arcade-inline-button[data-arcade-screen] #first-exercise-next {
+    position: static;
+    width: 100%;
+  }
+}
+
+body[data-arcade-screen="result"] #guided-example-trigger { display: none; }

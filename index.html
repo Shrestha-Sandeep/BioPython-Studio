@@ -64,8 +64,30 @@
   <link rel="stylesheet" href="./src/ui-first-2.css">
   <link rel="stylesheet" href="./src/tutorials/p01-viewer.css">
   <link rel="stylesheet" href="./src/tutorials/microscopy-storyboard.css">
+  <style>
+    body[data-course-startup] { background: #101820; }
+    body[data-course-startup] > .topbar,
+    body[data-course-startup] > #app-layout { visibility: hidden; }
+    #course-startup { display: none; }
+    body[data-course-startup] #course-startup {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      padding: 24px;
+      color: #e9f1fb;
+      text-align: center;
+      font: 500 16px system-ui, sans-serif;
+    }
+    #course-startup a { color: #83caff; }
+  </style>
 </head>
-<body data-theme="dark" data-ui-view="learn" data-mobile-pane="code">
+<body data-theme="dark" data-ui-view="learn" data-mobile-pane="code" data-course-startup>
+<div id="course-startup">
+  <p id="course-startup-message" role="status">Loading your lesson…</p>
+  <a id="course-startup-retry" href="" hidden>Reload lesson</a>
+  <noscript>Enable JavaScript to open the lesson.</noscript>
+</div>
 <header class="topbar">
   <button id="nav-toggle" class="icon-button nav-button" type="button" aria-label="Open lessons" aria-expanded="false" aria-controls="sidebar">☰ <span>Lessons</span></button>
   <span class="top-current" id="top-section">Python</span>
@@ -75,6 +97,11 @@
       <button id="view-explore" type="button" aria-pressed="false">Explore</button>
     </div>
     <button class="icon-button" id="reference-toggle" aria-controls="reference" aria-expanded="false" aria-label="Help" title="Help" type="button">?</button>
+    <select id="exercise-skin" aria-label="Exercise skin" hidden>
+      <option value="studio">Studio</option>
+      <option value="arcade">Arcade</option>
+    </select>
+    <button class="subtle-button" id="exercise-sound" type="button" aria-pressed="false" hidden>Sound off</button>
     <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Theme">☼</button>
   </div>
 </header>
@@ -82,6 +109,7 @@
 <div class="app-layout" id="app-layout">
   <aside class="sidebar" id="sidebar" aria-label="Learning navigation">
     <div class="sidebar-top">
+      <p><a href="./exopher-arcade.html">Exopher Arcade</a></p>
       <p class="eyebrow">Topics</p>
       <nav id="course-nav" aria-label="Course stages">
         <button class="course-link selected" data-stage="Python" aria-current="page" type="button"><span class="course-num" aria-hidden="true">01</span><span>Python foundations</span></button>
@@ -122,6 +150,23 @@
         <h2 id="phase-title">Your lesson will appear here</h2>
         <p id="phase-description">A concise explanation and a single task will appear when lessons are added.</p>
       </div>
+      <section id="first-exercise" hidden aria-labelledby="first-exercise-step">
+        <progress id="arcade-progress" max="5" aria-label="Challenge progress" hidden></progress>
+        <h2 id="first-exercise-step" tabindex="-1"></h2>
+        <p id="first-exercise-action"></p>
+        <p><button id="guided-example-trigger" class="subtle-button" type="button" aria-haspopup="dialog" hidden>▶ Watch example</button></p>
+        <details id="first-exercise-why">
+          <summary>Why?</summary>
+          <p>Assignments store values. The <code>print()</code> line shows them in the result.</p>
+        </details>
+        <p id="first-exercise-hint-note" hidden></p>
+        <div class="first-exercise-controls">
+          <button id="first-exercise-back" class="subtle-button" type="button">Back</button>
+          <button id="first-exercise-hint" class="subtle-button" type="button" aria-expanded="false" hidden>Show hint</button>
+          <button id="first-exercise-transfer" class="subtle-button" type="button" hidden>Try a new example</button>
+          <button id="first-exercise-next" class="run-button" type="button"></button>
+        </div>
+      </section>
       <div class="guided-nav" id="guided-nav" aria-label="Lesson navigation">
         <button id="guided-back" type="button" class="subtle-button">Back</button>
         <span id="guided-position" aria-live="polite"></span>
@@ -235,6 +280,7 @@
           </div>
           <span class="runtime-state" role="status"><span aria-hidden="true" class="status-dot"></span> Loading</span>
         </div>
+        <p id="first-exercise-feedback" role="status" hidden></p>
         <div id="output-body" role="tabpanel" aria-labelledby="result-output" tabindex="0"><p id="output-placeholder">Run code to see the result.</p></div>
       </section>
     </section>

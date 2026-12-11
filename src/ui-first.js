@@ -149,6 +149,21 @@
           "Shift-Tab": "indentLess"
         }
       });
+      cm.addOverlay({
+        token(stream) {
+          if (stream.sol() && stream.match(/^([ \t]*)# TASK:/, false)) {
+            stream.eatSpace();
+            stream.match("# TASK:");
+            return "task-label";
+          }
+          if (/^[ \t]*# TASK:$/.test(stream.string.slice(0, stream.pos))) {
+            stream.skipToEnd();
+            return "task-instruction";
+          }
+          stream.skipToEnd();
+          return null;
+        }
+      });
       $("code-wrapper").classList.add("cm-ready");
       cm.on("change", saveEditor);
       cm.on("cursorActivity", updateCursor);
