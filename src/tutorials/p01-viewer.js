@@ -10,6 +10,8 @@
   const chapterTutorials=new Map(tutorials.map(t=>[t.chapter,t]));
   const state={tutorial:null,step:0,playing:false,paused:false,awaitingPrediction:false,token:0,voices:[],preferredVoice:"",param:null};
   const hasSpeech=typeof window.speechSynthesis!=="undefined"&&typeof window.SpeechSynthesisUtterance!=="undefined";
+  const guidedEntry=$("guided-example-trigger");
+  let tutorialTrigger;
   const entry=document.createElement("button");
   entry.type="button";entry.id="bps-example-trigger";entry.className="subtle-button bps-example-trigger";entry.hidden=true;
   entry.setAttribute("aria-haspopup","dialog");
@@ -253,8 +255,9 @@
     if(keepPlaying)speak();
     else setStatus("Step "+(state.step+1)+" of "+state.tutorial.steps.length+". Press Play for narration.");
   }
-  function openTutorial(id){
+  function openTutorial(id, trigger){
     const tutorial=library.get(id);if(!tutorial)return;
+    tutorialTrigger=trigger;
     stopSpeech();state.tutorial=tutorial;state.step=0;state.awaitingPrediction=false;
     state.param=tutorial.parameter?.value??null;
     render();setStatus("Press Play to hear the explanation, or use Next.");
@@ -266,7 +269,7 @@
     stopSpeech();state.tutorial=null;
     if(dialog.open)dialog.close();
     else dialog.removeAttribute("open");
-    entry.focus();
+    tutorialTrigger?.focus();
   }
   function loadVoices(){
     if(!hasSpeech){voiceSelect.replaceChildren(new Option("Voice unavailable",""));voiceSelect.disabled=true;return;}
@@ -287,10 +290,12 @@
     const id=d.phase==="learn"&&goalId?goalToTutorial.get(goalId):null;
     entry.hidden=!id;
     entry.dataset.tutorial=id||"";
+    if(guidedEntry)guidedEntry.hidden=!id;
     if(id)entry.textContent="▶ Chapter example";
     if(dialog.open&&(!id||id!==state.tutorial?.id))closeTutorial();
   }
-  entry.addEventListener("click",()=>openTutorial(entry.dataset.tutorial));
+  entry.addEventListener("click",()=>openTutorial(entry.dataset.tutorial,entry));
+  guidedEntry?.addEventListener("click",()=>openTutorial(entry.dataset.tutorial,guidedEntry));
   $("bps-example-close").addEventListener("click",closeTutorial);
   dialog.addEventListener("close",()=>{stopSpeech();state.tutorial=null;});
   dialog.addEventListener("click",event=>{if(event.target===dialog)closeTutorial();});

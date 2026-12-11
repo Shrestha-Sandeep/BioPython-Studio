@@ -383,3 +383,5 @@ body[data-arcade-screen] #first-exercise-next {
     width: 100%;
   }
 }
+
+body[data-arcade-screen="result"] #guided-example-trigger { display: none; }
