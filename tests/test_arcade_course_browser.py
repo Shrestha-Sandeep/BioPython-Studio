@@ -31,7 +31,21 @@ def check_arcade():
             expect(page.locator("#bps-example-dialog")).to_be_visible()
             page.locator("#bps-example-close").click()
             page.locator("#code").fill("total = 5")
+            page.evaluate("""() => {
+                const viewport = window.visualViewport;
+                Object.defineProperty(viewport, "height", {
+                    configurable: true, value: document.documentElement.clientHeight - 300
+                });
+                viewport.dispatchEvent(new Event("resize"));
+            }""")
+            expect(page.locator("#skip")).to_be_hidden()
+            dock = page.locator(".run-actions")
+            expect(dock).to_have_css("position", "fixed")
+            expect(dock).to_have_css("bottom", "300px")
             page.locator("#check").click()
+            expect(page.locator("#skip")).to_be_visible(timeout=55000)
+            expect(dock).to_have_css("position", "static")
+            page.evaluate("delete window.visualViewport.height")
             expect(page.locator("#failure-detail")).to_contain_text("total == 7", timeout=55000)
             page.locator("#code").fill("total = sum(counts)")
             page.locator("#check").click()
