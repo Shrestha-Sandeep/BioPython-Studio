@@ -338,3 +338,41 @@ body[data-arcade-screen="result"]:has(#first-exercise-feedback[data-tone="correc
 @media (max-width: 720px) {
   #exercise-skin, #exercise-sound { font-size: 11px; }
 }
+
+/* Arcade uses flat surfaces and reserves color for progress, actions and feedback. */
+body[data-arcade-screen] #lesson,
+body.first-exercise-active[data-arcade-screen] #output-panel,
+body.first-exercise-active[data-arcade-screen] #output-panel:has(#first-exercise-feedback[data-tone="correct"]:not([hidden])) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+body[data-arcade-screen] .page-top,
+body[data-arcade-screen] #output-panel .output-header {
+  display: none;
+}
+body[data-arcade-screen] #first-exercise {
+  padding: 18px 0 8px;
+}
+body[data-arcade-screen] #first-exercise-step {
+  color: var(--muted);
+  font-weight: 500;
+}
+body[data-arcade-screen] #first-exercise-feedback {
+  background: transparent;
+  margin: 0;
+  padding: 0;
+  font-size: clamp(18px, 2.5vw, 26px);
+}
+body[data-arcade-screen] #output-body {
+  padding-inline: 0;
+}
+body[data-arcade-screen] #output-placeholder {
+  font-size: 15px;
+}
+body[data-arcade-screen] .CodeMirror {
+  --task-background: transparent;
+}
+body[data-arcade-screen] #first-exercise-next {
+  box-shadow: none;
+}
