@@ -64,8 +64,30 @@
   <link rel="stylesheet" href="./src/ui-first-2.css">
   <link rel="stylesheet" href="./src/tutorials/p01-viewer.css">
   <link rel="stylesheet" href="./src/tutorials/microscopy-storyboard.css">
+  <style>
+    body[data-course-startup] { background: #101820; }
+    body[data-course-startup] > .topbar,
+    body[data-course-startup] > #app-layout { visibility: hidden; }
+    #course-startup { display: none; }
+    body[data-course-startup] #course-startup {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      padding: 24px;
+      color: #e9f1fb;
+      text-align: center;
+      font: 500 16px system-ui, sans-serif;
+    }
+    #course-startup a { color: #83caff; }
+  </style>
 </head>
-<body data-theme="dark" data-ui-view="learn" data-mobile-pane="code">
+<body data-theme="dark" data-ui-view="learn" data-mobile-pane="code" data-course-startup>
+<div id="course-startup">
+  <p id="course-startup-message" role="status">Loading your lesson…</p>
+  <a id="course-startup-retry" href="" hidden>Reload lesson</a>
+  <noscript>Enable JavaScript to open the lesson.</noscript>
+</div>
 <header class="topbar">
   <button id="nav-toggle" class="icon-button nav-button" type="button" aria-label="Open lessons" aria-expanded="false" aria-controls="sidebar">☰ <span>Lessons</span></button>
   <span class="top-current" id="top-section">Python</span>

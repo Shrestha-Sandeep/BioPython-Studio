@@ -468,10 +468,14 @@ async function start(){
   render();syncActivity();
   el("output-placeholder").textContent="Run to see the result."
   status("Python ready to load on first Run");
+  // The lesson-change handler selects the requested skin before the workspace is shown.
+  queueMicrotask(()=>document.body.removeAttribute("data-course-startup"));
  }catch(e){
   el("lesson-summary").textContent="Chapter loading failed";
   el("phase-description").textContent=String(e);
   status("Content unavailable; existing drafts preserved");
+  el("course-startup-message").textContent="The lesson couldn’t load.";
+  el("course-startup-retry").hidden=false;
  }
 }
 start();
