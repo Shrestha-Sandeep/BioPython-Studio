@@ -313,7 +313,7 @@ body[data-arcade-screen] #arcade-progress {
 body[data-arcade-screen] .first-exercise-controls { margin-top: 12px; }
 body[data-arcade-screen] #first-exercise-next {
   position: fixed;
-  inset: auto max(16px, calc((100vw - 600px) / 2)) max(12px, env(safe-area-inset-bottom)) auto;
+  inset: auto max(16px, calc((100vw - 600px) / 2)) calc(var(--arcade-viewport-bottom, 0px) + max(12px, env(safe-area-inset-bottom))) auto;
   width: min(600px, calc(100vw - 32px));
   min-height: 48px;
   z-index: 4;
@@ -375,4 +375,11 @@ body[data-arcade-screen] .CodeMirror {
 }
 body[data-arcade-screen] #first-exercise-next {
   box-shadow: none;
+}
+
+@media (max-width: 720px) {
+  body.arcade-inline-button[data-arcade-screen] #first-exercise-next {
+    position: static;
+    width: 100%;
+  }
 }

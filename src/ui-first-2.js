@@ -371,6 +371,22 @@
     }
   });
 
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const positionArcadeButton = () => {
+      // Fixed buttons use the layout viewport, which may extend behind the keyboard.
+      const covered = viewport.scale > 1.01 ? 0 : Math.max(0,
+        document.documentElement.clientHeight - viewport.height - viewport.offsetTop);
+      body.style.setProperty("--arcade-viewport-bottom", Math.round(covered) + "px");
+    };
+    viewport.addEventListener("resize", positionArcadeButton);
+    viewport.addEventListener("scroll", positionArcadeButton);
+    window.addEventListener("resize", positionArcadeButton);
+    positionArcadeButton();
+  } else {
+    body.classList.add("arcade-inline-button");
+  }
+
   setView(view);
   setMobilePane(mobilePane, false);
   syncProgress();
