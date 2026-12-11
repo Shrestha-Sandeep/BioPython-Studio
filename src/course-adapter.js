@@ -288,7 +288,7 @@ async function check(){
   const item=r[bad],f=item.checks.find(x=>!x.passed);
   const diagnostic=(item.traceback||f?.error||"");
   const errorType=diagnostic.match(/\b(NameError|ZeroDivisionError|ValueError|TypeError|SyntaxError|IndentationError)\b/)?.[0];
-  const missing = !item.traceback && f?.error?.trim().match(/NameError: name '([A-Za-z_]\w*)' is not defined$/);
+  const missing = !item.traceback && f?.error?.trim().match(/NameError: name '([A-Za-z_]\w*)' is not defined\b/);
   let assignmentHint;
   if (missing && f.expression.match(/^\s*([A-Za-z_]\w*)\s*==/)?.[1] === missing[1]) {
     const printed = item.stdout.trim();
