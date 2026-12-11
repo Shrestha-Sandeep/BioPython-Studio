@@ -1,0 +1,69 @@
+"""Arcade mode and Exopher practice through the real browser Python worker."""
+from playwright.sync_api import expect, sync_playwright
+from ui_first_2_browser import serve
+
+
+def check_arcade():
+    server, url = serve()
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url + "?arcade=1")
+            expect(page.locator("#course-arcade")).to_be_visible(timeout=20000)
+            expect(page.locator("#course-arcade-action")).to_have_text("Run & check")
+            page.locator("#course-arcade-example").click()
+            expect(page.locator("#bps-example-dialog")).to_be_visible()
+            page.locator("#bps-example-close").click()
+            expect(page.locator("#bps-example-dialog")).to_be_hidden()
+            page.locator("#nav-toggle").click()
+            page.locator("#bps-chapter-select").select_option("P04")
+            expect(page.locator("#course-arcade-position")).to_contain_text("P04")
+            page.evaluate("document.querySelector('.CodeMirror').CodeMirror.setValue('print(123)')")
+            for skin in ("studio", "arcade"):
+                page.locator("#exercise-skin").select_option(skin)
+                assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getValue()") == "print(123)"
+
+            page.goto(url + "exopher-arcade.html")
+            page.locator("#watch").click()
+            expect(page.locator("#bps-example-dialog")).to_be_visible()
+            page.locator("#bps-example-close").click()
+            page.locator("#code").fill("total = 5")
+            page.locator("#check").click()
+            expect(page.locator("#failure-detail")).to_contain_text("total == 7", timeout=55000)
+            page.locator("#code").fill("total = sum(counts)")
+            page.locator("#check").click()
+            expect(page.locator("#feedback")).to_contain_text("Practiced with help", timeout=55000)
+
+            solutions = (
+                "import csv, io\ncounts=[int(r['exophers']) for r in csv.DictReader(io.StringIO(csv_text))]",
+                "totals={}\nfor r in rows:\n w=r['worm']; totals[w]=totals.get(w,0)+r['exophers']",
+                "import csv, io\ntotals={}\nfor r in csv.DictReader(io.StringIO(csv_text)):\n"
+                " w=r['worm']; totals[w]=totals.get(w,0)+int(r['exophers'])",
+            )
+            for code in solutions:
+                page.locator("#next").click()
+                page.locator("#code").fill(code)
+                page.locator("#check").click()
+                expect(page.locator("#feedback")).to_contain_text("Passed", timeout=55000)
+
+            page.locator("#next").click()
+            page.locator("#review").click()
+            expect(page.locator("#position")).to_have_text("Review")
+            expect(page.locator("#code")).not_to_have_value("total = sum(counts)")
+            page.locator("#code").fill("total = sum(counts)")
+            page.reload()
+            expect(page.locator("#code")).to_have_value("total = sum(counts)")
+            page.locator("#check").click()
+            expect(page.locator("#feedback")).to_contain_text("Passed", timeout=55000)
+            assert not errors, errors
+            print("Arcade browser checks passed")
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    check_arcade()

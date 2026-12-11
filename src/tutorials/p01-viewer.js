@@ -11,6 +11,7 @@
   const state={tutorial:null,step:0,playing:false,paused:false,awaitingPrediction:false,token:0,voices:[],preferredVoice:"",param:null};
   const hasSpeech=typeof window.speechSynthesis!=="undefined"&&typeof window.SpeechSynthesisUtterance!=="undefined";
   const guidedEntry=$("guided-example-trigger");
+  const arcadeEntry=$("course-arcade-example");
   let tutorialTrigger;
   const entry=document.createElement("button");
   entry.type="button";entry.id="bps-example-trigger";entry.className="subtle-button bps-example-trigger";entry.hidden=true;
@@ -291,11 +292,19 @@
     entry.hidden=!id;
     entry.dataset.tutorial=id||"";
     if(guidedEntry)guidedEntry.hidden=!id;
+    if(arcadeEntry){
+      arcadeEntry.dataset.tutorial=(goalId && goalToTutorial.get(goalId)) || "";
+      arcadeEntry.hidden=!arcadeEntry.dataset.tutorial;
+    }
     if(id)entry.textContent="▶ Chapter example";
     if(dialog.open&&(!id||id!==state.tutorial?.id))closeTutorial();
   }
   entry.addEventListener("click",()=>openTutorial(entry.dataset.tutorial,entry));
   guidedEntry?.addEventListener("click",()=>openTutorial(entry.dataset.tutorial,guidedEntry));
+  arcadeEntry?.addEventListener("click",()=>{
+    window.BioPythonArcadeCourse?.markHelp();
+    openTutorial(arcadeEntry.dataset.tutorial,arcadeEntry);
+  });
   $("bps-example-close").addEventListener("click",closeTutorial);
   dialog.addEventListener("close",()=>{stopSpeech();state.tutorial=null;});
   dialog.addEventListener("click",event=>{if(event.target===dialog)closeTutorial();});

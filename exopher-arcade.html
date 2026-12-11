@@ -4,11 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Exopher Arcade · BioPython Studio</title>
+  <script defer src="./src/tutorials/p01-data.js"></script>
+  <script defer src="./src/tutorials/p02-data.js"></script>
+  <script defer src="./src/tutorials/p03-data.js"></script>
+  <script defer src="./src/tutorials/p04-data.js"></script>
+  <script defer src="./src/tutorials/p05-data.js"></script>
+  <script defer src="./src/tutorials/p06-data.js"></script>
+  <script defer src="./src/tutorials/learning-illustrations.js"></script>
+  <script defer src="./src/tutorials/microscopy-storyboard.js"></script>
+  <script defer src="./src/tutorials/p01-viewer.js"></script>
   <script type="module" src="./src/exopher-arcade.mjs"></script>
+  <link rel="stylesheet" href="./src/tutorials/p01-viewer.css">
+  <link rel="stylesheet" href="./src/tutorials/microscopy-storyboard.css">
   <style>
     * { box-sizing: border-box; }
     :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #0c1422; color: #eef4fb; }
     body { margin: 0; }
+    body[data-theme="dark"] { --text: #eef4fb; --surface: #172335; --surface2: #22354a; --muted: #a9bad0; --line: #3a516c; --green: #8aefb5; --bg: #0c1422; }
+    #check { scroll-margin-block-end: 1rem; }
+    @media (max-width: 720px) {
+      body[data-keyboard] #check:not([hidden]) {
+        position: fixed; inset: auto 16px calc(var(--keyboard-bottom) + 10px);
+        z-index: 4;
+      }
+    }
     main { max-width: 46rem; margin: auto; padding: 1.25rem clamp(1rem, 5vw, 2rem) 2rem; }
     header, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
     header { justify-content: space-between; }
@@ -31,7 +50,7 @@
     #skills li { margin-bottom: .65rem; }
   </style>
 </head>
-<body>
+<body data-theme="dark">
   <main>
     <header>
       <a href="./?arcade=1">BioPython Studio</a>
@@ -40,7 +59,8 @@
     </header>
     <section id="challenge" aria-labelledby="title">
       <h1 id="title" tabindex="-1"></h1>
-      <p class="note">Practice dataset with invented counts.</p>
+      <p class="note">Invented counts from non-overlapping fields in one observation period.</p>
+      <span id="phase-description" hidden></span>
       <p id="task"></p>
       <pre id="example" aria-label="Example input"></pre>
       <label for="code">Python code</label>
@@ -50,16 +70,26 @@
         <pre id="help-code" aria-label="Worked example"></pre>
       </div>
       <p id="feedback" role="status" hidden></p>
+      <pre id="failure-detail" hidden></pre>
+      <p id="nudge-text" hidden></p>
       <div class="actions">
-        <button id="check" class="primary" type="button">Check my code</button>
+        <button id="check" class="primary" type="button">Run &amp; check</button>
         <button id="next" class="primary" type="button" hidden>Next skill</button>
+        <button id="nudge" type="button" aria-controls="nudge-text" aria-expanded="false">Hint</button>
+        <button id="watch" type="button" aria-haspopup="dialog">▶ Watch chapter example</button>
         <button id="show-help" type="button" aria-controls="help" aria-expanded="false">Show me how</button>
-        <button id="skip" type="button">Skip</button>
+        <button id="skip" type="button">Skip for now</button>
       </div>
     </section>
     <section id="complete" hidden aria-labelledby="complete-title">
       <h1 id="complete-title" tabindex="-1">Path summary</h1>
       <p>Review any skill below.</p>
+      <button id="review" type="button" hidden>Review a skill on fresh data</button>
+      <details>
+        <summary>Why summarize by worm?</summary>
+        <p>Think about whether fields from one animal give you independent biological replicates.</p>
+        <details><summary>Check your reasoning</summary><p>Fields from one worm share the same biological unit. If worms are the independently sampled units, pool fields within a worm or model the nesting explicitly. Counting fields as separate worms would inflate the sample size.</p></details>
+      </details>
     </section>
     <details id="progress">
       <summary>Skill progress</summary>
