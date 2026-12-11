@@ -21,12 +21,24 @@
     :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #0c1422; color: #eef4fb; }
     body { margin: 0; }
     body[data-theme="dark"] { --text: #eef4fb; --surface: #172335; --surface2: #22354a; --muted: #a9bad0; --line: #3a516c; --green: #8aefb5; --bg: #0c1422; }
-    #check { scroll-margin-block-end: 1rem; }
+    .run-actions { margin-top: 1rem; }
+    .support-actions { margin-top: .75rem; }
     @media (max-width: 720px) {
-      body[data-keyboard] #check:not([hidden]) {
-        position: fixed; inset: auto 16px calc(var(--keyboard-bottom) + 10px);
-        z-index: 4;
+      body[data-keyboard] main {
+        padding-bottom: calc(var(--keyboard-bottom) + 72px);
       }
+      body[data-keyboard] .run-actions {
+        position: fixed;
+        inset: auto 0 var(--keyboard-bottom) 0;
+        z-index: 4;
+        margin: 0;
+        padding: 8px 16px;
+        background: var(--bg);
+        border-top: 1px solid var(--line);
+      }
+      body[data-keyboard] .run-actions > button:not([hidden]) { flex: 1; }
+      body[data-keyboard] .support-actions,
+      body[data-keyboard] #progress { display: none; }
     }
     main { max-width: 46rem; margin: auto; padding: 1.25rem clamp(1rem, 5vw, 2rem) 2rem; }
     header, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
@@ -72,9 +84,11 @@
       <p id="feedback" role="status" hidden></p>
       <pre id="failure-detail" hidden></pre>
       <p id="nudge-text" hidden></p>
-      <div class="actions">
+      <div class="actions run-actions">
         <button id="check" class="primary" type="button">Run &amp; check</button>
         <button id="next" class="primary" type="button" hidden>Next skill</button>
+      </div>
+      <div class="actions support-actions">
         <button id="nudge" type="button" aria-controls="nudge-text" aria-expanded="false">Hint</button>
         <button id="watch" type="button" aria-haspopup="dialog">▶ Watch chapter example</button>
         <button id="show-help" type="button" aria-controls="help" aria-expanded="false">Show me how</button>
