@@ -6,7 +6,7 @@
  const key="biopython.progressive-arcade.v1";
  let saved={};
  try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{}
- let active=false, current=null, session=null, goalKey="", inTransition=false, busy=false, result=null, editor=null;
+ let active=false, current=null, session=null, goalKey="", inTransition=false, busy=false, result=null, editor=null, activeBuilder=null;
  const stages=["discover","concept","practice","transfer","result","complete"];
  const legacyStages=["intro","predict","reveal","chapterEnd","topics","paused"];
  const paceKey="biopython.arcade-pace.v1";
@@ -82,14 +82,55 @@
   if(s.goalIndex+1<s.goalCount){api().selectGoal(s.goalIndex+1);}
   else {session.step="chapterEnd";persist();render(true);}
  }
+ function invalidateCodeResult(){
+  result=null;session.inlinePassed=false;persist();content.querySelector(".pa-inline-result")?.remove();
+ }
+ function builderState(g,phase,t,draft){
+  const lib=window.BioPythonCodeBuilder,puzzle=lib?.catalog[g.id+":"+phase];if(!puzzle||!hasCheck(g,phase))return null;
+  session.builders??={};const b=session.builders[phase]??={answers:[],cursor:0,mode:null,lastCode:null};
+  b.answers=lib.clean(puzzle,b.answers);
+  // Never replace a custom draft with a scaffold. Only allow the original or a generated draft.
+  const original=draft.trim()===(t.starter_code||"").trim()||!draft.trim();
+  const owned=b.lastCode!==null&&draft===b.lastCode;
+  if(!original&&!owned){b.mode="editor";return {puzzle,b,eligible:false,lib};}
+  if(!b.mode)b.mode=phase==="apply"?"tap":"editor";
+  return {puzzle,b,eligible:true,lib};
+ }
+ function renderBuilder(builder,g,phase){
+  const {puzzle,b,lib}=builder;activeBuilder=builder;
+  if(!busy&&!b.helpMarked){api().markHelp();b.helpMarked=true;persist();}
+  const missing=b.answers.findIndex(x=>x===null);
+  const count=puzzle.slots.length;b.cursor=Math.max(0,Math.min(count-1,Number.isInteger(b.cursor)?b.cursor:0));
+  const complete=missing<0;
+  if(session.inlinePassed&&session.checkedDraft!==lib.assemble(puzzle,b.answers)){invalidateCodeResult();}
+  const box=node("div","pa-builder");
+  const strip=node("div","pa-builder-strip");
+  for(let i=0;i<count;i++){const choice=button(strip,String(i+1)+(b.answers[i]?" ✓":""),()=>{b.cursor=i;persist();render(false);});choice.setAttribute("aria-label","Code blank "+(i+1)+(b.answers[i]?", filled":", empty"));choice.setAttribute("aria-pressed",String(i===b.cursor));}
+  box.append(strip);
+  const code=node("pre","pa-builder-code",lib.assemble(puzzle,b.answers,true));box.append(code);
+  if(!session.inlinePassed){
+   const q=puzzle.slots[b.cursor];box.append(node("p","pa-builder-question",q.question));
+   const options=node("div","pa-choice-group pa-code-options");
+   for(const option of lib.options(puzzle,b.cursor,g.id+":"+phase)){const choice=button(options,option,()=>{b.answers[b.cursor]=option;invalidateCodeResult();const nextEmpty=b.answers.findIndex(x=>x===null);if(nextEmpty>=0)b.cursor=nextEmpty;persist();render(false);});choice.className="pa-choice";choice.setAttribute("aria-pressed",String(b.answers[b.cursor]===option));}
+   box.append(options);
+   if(complete)box.append(node("p","pa-small","Ready to test with real Python."));
+  }
+  content.append(box);
+  const alternatives=node("div","pa-builder-alternatives");
+  button(alternatives,"Write code instead",()=>{b.mode="editor";invalidateCodeResult();persist();render(true);});
+  if(complete&&!session.inlinePassed)button(alternatives,"Clear selections",()=>{b.answers=puzzle.slots.map(()=>null);b.cursor=0;invalidateCodeResult();persist();render(false);});
+  content.append(alternatives);
+ }
  function renderCodeAction(){
   const s=snapshot();if(!s?.goal||!["practice","transfer"].includes(session.step))return;
   footer.querySelector(".pa-primary")?.remove();
   const g=s.goal,phase=s.phase;
-  const primary=next(busy?"Running Python…":session.inlinePassed?(phase==="apply"&&hasCheck(g,"prove")?"Try fresh data":"Next skill"):hasCheck(g,phase)?"Run & check":"Run Python",()=>{
+  const codeReady=!activeBuilder||activeBuilder.lib.assemble(activeBuilder.puzzle,activeBuilder.b.answers)!==null;
+  const primary=next(busy?"Running Python…":session.inlinePassed?(phase==="apply"&&hasCheck(g,"prove")?"Try fresh data":"Next skill"):activeBuilder&&!codeReady?"Fill the blanks":hasCheck(g,phase)?"Run & check":"Run Python",()=>{
    if(session.inlinePassed){session.inlinePassed=false;persist();if(phase==="apply"&&hasCheck(g,"prove"))transition("transfer",{phase:"prove"});else transition("complete");}
    else execute(hasCheck(g,phase),false);
   });
+  if(!codeReady&&!session.inlinePassed)primary.disabled=true;
   footer.prepend(primary);
  }
  function resultView(){
@@ -243,7 +284,7 @@
  function render(focus=false){
   if(!active||!session)return;const s=snapshot();if(!s?.goal)return;
   const g=s.goal,step=session.step,explain=g.explain?.length?g.explain:[g.why||g.title];
-  content.replaceChildren();footer.replaceChildren();editor=null;
+  content.replaceChildren();footer.replaceChildren();editor=null;activeBuilder=null;
   if(missionPlayer()?.active()){
    const pos=missionPlayer().position();content.className="pa-content pa-work";back.disabled=busy;topics.disabled=busy;studio.disabled=busy;position.textContent=pos.index+" / "+pos.total;progress.max=pos.total;progress.value=pos.finished?pos.total:pos.index;
    missionPlayer().draw({content,footer,node,button,title,p,pre,next,redraw:render,exit:exitMission});
@@ -296,8 +337,11 @@
   }else if(step==="practice"||step==="transfer"){
    const phase=step==="transfer"?"prove":hasCheck(g,"apply")?"apply":"learn";
    const t=g.phases?.[phase]||g.phases?.learn;
-   title(step==="transfer"?"INDEPENDENT TRANSFER":"YOUR TURN",step==="transfer"?"Use what you know":g.title);
-   p(t?.description);
+   const draft=window.BioPythonStudioBridge?.readCode()??t?.starter_code??"";
+   const builder=builderState(g,phase,t,draft);
+   const tap=builder?.eligible&&builder.b.mode==="tap";
+   title(tap?"GUIDED PYTHON":step==="transfer"?"INDEPENDENT TRANSFER":"YOUR TURN",tap?"Complete the code":step==="transfer"?"Use what you know":g.title);
+   p(tap?builder.puzzle.brief:t?.description);
    const inputs=Object.entries(t?.preview_inputs||{});
    if(inputs.length){
     const d=node("details"),summary=node("summary","","Supplied inputs");d.append(summary);
@@ -307,13 +351,18 @@
      const img=node("img","pa-image");img.src="./assets/witz/fluorescence-single.png";img.alt="Published Witz/Human Protein Atlas fluorescence teaching figure";img.onerror=()=>{img.replaceWith(node("p","pa-small","Source image unavailable. No synthetic substitute."));};content.append(img);p("Published display figure, not calibrated raw fluorescence.","pa-small");
     }
    }
+   if(tap){renderBuilder(builder,g,phase);}
+   else {
+   if(builder?.eligible)button(content,"Build with taps (guided)",()=>{builder.b.mode="tap";invalidateCodeResult();persist();render(true);});
    editor=node("textarea");editor.rows=5;editor.spellcheck=false;editor.autocapitalize="off";editor.setAttribute("autocomplete","off");editor.setAttribute("aria-label","Your Python code");
-   editor.value=window.BioPythonStudioBridge?.readCode()??t?.starter_code??"";
+   editor.value=draft;
    if(session.inlinePassed&&(session.checkedDraft!==editor.value||session.resultPhase!==phase)){session.inlinePassed=false;result=null;persist();}
    editor.disabled=busy;editor.addEventListener("input",()=>{api().writeDraft(editor.value);result=null;session.inlinePassed=false;persist();content.querySelector(".pa-inline-result")?.remove();renderCodeAction();});
-   editor.addEventListener("keydown",e=>{if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();editor.setRangeText("    ",editor.selectionStart,editor.selectionEnd,"end");api().writeDraft(editor.value);}});
+   editor.addEventListener("keydown",e=>{if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();editor.setRangeText("    ",editor.selectionStart,editor.selectionEnd,"end");api().writeDraft(editor.value);invalidateCodeResult();renderCodeAction();}});
    content.append(editor);
-   const keys=node("div","pa-codekeys");for(const token of ["    ","(",")","[","]","=",":","_"]){const b=button(keys,token==="    "?"Indent":token,()=>{editor.setRangeText(token,editor.selectionStart,editor.selectionEnd,"end");api().writeDraft(editor.value);result=null;session.inlinePassed=false;persist();content.querySelector(".pa-inline-result")?.remove();editor.focus({preventScroll:true});renderCodeAction();});b.addEventListener("pointerdown",e=>e.preventDefault());}content.append(keys);support(g,s);
+   const keys=node("div","pa-codekeys");for(const token of ["    ","(",")","[","]","=",":","_"]){const b=button(keys,token==="    "?"Indent":token,()=>{editor.setRangeText(token,editor.selectionStart,editor.selectionEnd,"end");api().writeDraft(editor.value);result=null;session.inlinePassed=false;persist();content.querySelector(".pa-inline-result")?.remove();editor.focus({preventScroll:true});renderCodeAction();});b.addEventListener("pointerdown",e=>e.preventDefault());}content.append(keys);
+   }
+   support(g,s);
    if(result||session.inlinePassed){const holder=node("div","pa-inline-result");const f=node("p","pa-feedback",result?.message||(session.outcome==="assisted"?"Practiced with help.":"Practice check recorded."));f.setAttribute("role","status");if(result&&!result.ok)f.dataset.error="";holder.append(f);if(result?.output){const detail=node("details");detail.append(node("summary","","Run details"),node("pre","",result.output));holder.append(detail);}for(const src of result?.figures||[]){if(typeof src==="string"&&src.startsWith("data:image/png;base64,")){const img=node("img","pa-image");img.src=src;img.alt="Scientific figure produced by Python";holder.append(img);}}content.append(holder);if(session.inlinePassed)showCheckpoint(holder);}
    if(/^I|^A/.test(s.chapterId))button(content,"Open images in Studio",()=>openStudio(true));
    renderCodeAction();
@@ -384,6 +433,7 @@
   if(busy)return;const snap=snapshot(),keyAtStart=goalKey;
   const priorDraft=example?window.BioPythonStudioBridge?.readCode():null;
   if(example){api().writeDraft(snap.goal.worked_example?.code||snap.goal.phases.learn.starter_code);}
+  else if(activeBuilder){const {puzzle,b,lib}=activeBuilder;const generated=lib.assemble(puzzle,b.answers);if(generated===null)return;api().markHelp();api().writeDraft(generated);b.lastCode=generated;persist();}
   else if(editor){api().writeDraft(editor.value);}
   busy=true;result=null;render();
   let outcome=null,advice="";
@@ -394,7 +444,7 @@
    const s=snapshot();
    if(goalKey!==keyAtStart)return;
    const passed=check?["passed","assisted"].includes(outcome):!s.outputFailed&&!/Write Python below/.test(s.output||"");
-   result={ok:passed,message:check?(passed?"Code passed the changed-input practice checks.":advice||"Python could not pass the checks. Inspect the result and retry."):(passed?"Real Python execution completed.":"Python could not complete the run."),output:s.output,figures:s.figures};
+   result={ok:passed,message:check?(passed?(outcome==="assisted"?"Guided solution passed the Python checks.":"Code passed the changed-input practice checks."):advice||"Python could not pass the checks. Inspect the result and retry."):(passed?"Real Python execution completed.":"Python could not complete the run."),output:s.output,figures:s.figures};
    if(passed&&!example){session.resultPhase=snap.phase;session.outcome=check?outcome:"explored";session.inlinePassed=true;session.checkedDraft=window.BioPythonStudioBridge?.readCode()??"";recordActivity(snap.phase);persist();}
   }catch(e){result={ok:false,message:"Python could not complete the run: "+String(e.message||e)};}
   finally{document.removeEventListener("bps:arcade-check",listener);if(example&&typeof priorDraft==="string"&&goalKey===keyAtStart)api().writeDraft(priorDraft);busy=false;render(false);requestAnimationFrame(()=>content.querySelector(".pa-inline-result")?.scrollIntoView({block:"nearest"}));}
