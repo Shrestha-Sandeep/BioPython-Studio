@@ -1,0 +1,40 @@
+
+#progressive-arcade[hidden]{display:none!important}
+body.progressive-active{overflow:hidden}
+body.progressive-active>.topbar,body.progressive-active>#app-layout{display:none!important}
+#progressive-arcade{--pa-ink:#edf5f4;--pa-muted:#a3b8c2;--pa-accent:#64e3bb;--pa-line:#30434b;position:fixed;z-index:20;inset:0 0 auto;height:100dvh;height:var(--pa-height,100dvh);top:var(--pa-top,0px);display:flex;flex-direction:column;background:#101820;color:var(--pa-ink);font:16px/1.55 system-ui,sans-serif;box-sizing:border-box}
+#progressive-arcade *{box-sizing:border-box}
+#progressive-arcade button,#progressive-arcade select,#progressive-arcade textarea{font:inherit}
+#progressive-arcade button{cursor:pointer;border:1px solid var(--pa-line);background:#192730;color:var(--pa-ink);border-radius:12px;padding:12px 16px;min-height:44px}
+#progressive-arcade button:disabled{opacity:.5;cursor:default}
+#progressive-arcade button:focus-visible,#progressive-arcade textarea:focus-visible,#progressive-arcade select:focus-visible{outline:2px solid var(--pa-accent);outline-offset:2px}
+#progressive-arcade .pa-header{flex:none;padding:12px max(16px,env(safe-area-inset-left));width:min(100%,760px);margin:0 auto}
+#progressive-arcade .pa-headline{display:flex;align-items:center;gap:12px}
+#progressive-arcade .pa-brand{flex:1;font-size:12px;font-weight:750;letter-spacing:.13em;color:var(--pa-muted)}
+#progressive-arcade .pa-small{font-size:12px;color:var(--pa-muted)}
+#progressive-arcade .pa-headline button{padding:7px 12px;min-height:38px;font-size:13px}
+#progressive-arcade progress{display:block;width:100%;height:7px;margin:12px 0 0;border:0;accent-color:var(--pa-accent);background:#263640;border-radius:20px;overflow:hidden}
+#progressive-arcade progress::-webkit-progress-bar{background:#263640}
+#progressive-arcade progress::-webkit-progress-value{background:var(--pa-accent);transition:width .2s}
+#progressive-arcade .pa-scroll{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:24px 20px;display:flex;flex-direction:column}
+#progressive-arcade .pa-content{width:min(100%,660px);margin:auto;display:flex;flex-direction:column;gap:16px;animation:pa-in .22s ease-out}
+#progressive-arcade .pa-content.pa-work{margin:0 auto}
+#progressive-arcade h1{font-size:clamp(25px,5vw,36px);line-height:1.13;letter-spacing:-.03em;color:var(--pa-ink);margin:0;font-weight:720}
+#progressive-arcade p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#progressive-arcade .pa-kicker{font-size:12px;letter-spacing:.13em;font-weight:700;color:var(--pa-accent)}
+#progressive-arcade pre{margin:0;padding:15px;background:#1a2934;color:#bbebdc;border:1px solid #2c404a;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 ui-monospace,monospace;max-height:42vh;overflow:auto}
+#progressive-arcade textarea{width:100%;min-height:118px;resize:vertical;padding:12px;background:#16232d;color:#eef8f5;border:1px solid #425961;border-radius:12px;font:16px/1.5 ui-monospace,monospace;tab-size:4;caret-color:var(--pa-accent)}
+#progressive-arcade .pa-footer{flex:none;display:flex;gap:8px;align-items:center;width:min(100%,760px);margin:0 auto;padding:10px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid #263640;background:#101820}
+#progressive-arcade .pa-primary{flex:1;background:var(--pa-accent);color:#08241e;border-color:transparent;font-weight:750;min-height:49px}
+#progressive-arcade .pa-options{display:flex;flex-wrap:wrap;gap:8px}
+#progressive-arcade .pa-options button{flex:1;min-width:120px}
+#progressive-arcade .pa-feedback{padding:12px;border-radius:10px;background:#203438;color:#bcead9}
+#progressive-arcade .pa-feedback[data-error]{background:#352b29;color:#f4c9a1}
+#progressive-arcade .pa-choice{text-align:left}
+#progressive-arcade .pa-image{max-height:260px;max-width:100%;object-fit:contain;align-self:center;border-radius:10px}
+#progressive-arcade details{border:1px solid var(--pa-line);border-radius:12px;padding:12px}
+#progressive-arcade summary{cursor:pointer;color:var(--pa-muted)}
+#progressive-arcade select{width:100%;background:#192730;color:var(--pa-ink);padding:12px;border:1px solid var(--pa-line);border-radius:10px}
+@keyframes pa-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#progressive-arcade *{animation:none!important;transition:none!important}}
+@media(max-height:500px){#progressive-arcade .pa-header{padding-top:5px;padding-bottom:3px}#progressive-arcade .pa-scroll{padding:8px 16px}#progressive-arcade .pa-footer{padding:6px 12px}#progressive-arcade .pa-content{gap:9px}#progressive-arcade h1{font-size:24px}}

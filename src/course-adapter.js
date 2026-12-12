@@ -222,6 +222,13 @@ function render(){
  }}));
 }
 window.BioPythonArcadeCourse={
+ snapshot(){return chapter?{chapterId:activeId,chapterTitle:chapter.title,goal:goal(),goalIndex:state.goal,goalCount:goals().length,phase:state.phase,records:state.progress,goals:goals().map(g=>({id:g.id,title:g.title})),hints:state.hints,output:lastOutput,figures:lastFigures,outputFailed:lastOutputFailed}:null;},
+ chapters:()=>IDS.map(id=>({id,title:chapterTitles[id],stage:stageOf(id)})),
+ selectPhase(name){if(!busy){bridge()?.selectPhase?.(name);choosePhase(name);}},
+ selectGoal(n){if(!busy)chooseGoal(n);},
+ async selectChapter(id){if(busy||!KEYS[id])return;remember();bridge()?.selectStage?.(stageOf(id));await switchChapter(id);},
+ writeDraft(code){if(!busy&&active()){bridge()?.writeCode?.(code);state.drafts[key()]=code;save();}},
+ run,check,
  markHelp(){
   if(!active() || state.phase==="learn")return;
   state.hints[key()]=Math.max(1,state.hints[key()]||0);

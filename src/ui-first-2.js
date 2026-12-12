@@ -129,7 +129,7 @@
     chime.stop(now + 0.25);
   }
   function courseArcadeActive() {
-    return skin === "arcade" && view === "learn" && !!current;
+    return new URLSearchParams(location.search).get("legacyArcade") === "1" && skin === "arcade" && view === "learn" && !!current;
   }
   function enterArcadePractice(force = false) {
     if (courseArcadeActive() && current.phase === "learn" && current.practice && (force || !current.edited)) {
@@ -148,6 +148,7 @@
     $("arcade-controls").hidden = !active;
     body.classList.toggle("course-arcade-active", active);
     window.BioPythonStudioBridge?.setArcadeBrief(active ? current.editorBrief : "", active);
+    window.BioPythonProgressive?.update(current, !active && skin === "arcade" && view === "learn" && !!current);
     if (!active) return;
     $("arcade-result-detail").hidden = !courseOutcome || courseOutcome === "empty";
 
