@@ -16,3 +16,6 @@ Curated activities cover only explicitly authored goals; the generic prediction 
 
 ## Rich interaction expansion
 Added exact-set pixel selection, multiple-select, ordered workflows, display contrast, annotation overlap, quality trimming, group-safe splitting and classification-cutoff labs. Feedback is computed from synthetic examples, not a simulated Python execution. Learners can move directly to actual Python transfer or receive guided practice. Do not expose the explanation before an authored interaction; hide secondary actions after an answer.
+
+## Connected research missions
+A separate mission player reuses the same Arcade shell and saves its own per-mission interactions, so the existing course drafts and evidence remain intact. Three authored missions use one consistent synthetic dataset per mission: exopher quantification and QC, segmentation validation, and biological classifier evaluation. Five connected interactions build to an auditable descriptive report and a self-contained reproducible Python example. Mission results are not curriculum mastery, experimental data, or model validation. The Python examples are provided for reproduction rather than executed by the mission player; the existing course Python runtime remains unchanged.

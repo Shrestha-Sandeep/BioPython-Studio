@@ -23,6 +23,9 @@
  const progress=node("progress");progress.max=6;progress.setAttribute("aria-label","Interaction progress");header.append(head,progress);
  const scroll=node("section","pa-scroll"),content=node("div","pa-content"),footer=node("footer","pa-footer");scroll.append(content);root.append(header,scroll,footer);document.body.append(root);
  const snapshot=()=>api()?.snapshot();
+ const missionPlayer=()=>window.BioPythonMissionPlayer;
+ function exitMission(){missionPlayer()?.leave();if(session.step!=="topics")openTopics();else render(true);}
+ function startMission(id){if(busy)return;if(missionPlayer()?.start(id))render(true);}
  function persist(){if(!goalKey||!session)return;saved[goalKey]=session;try{localStorage.setItem(key,JSON.stringify(saved));}catch{}}
  function button(parent,label,fn,primary=false){const b=node("button",primary?"pa-primary":"",label);b.type="button";b.disabled=busy;b.addEventListener("click",fn);parent.append(b);return b;}
  function p(text,cls=""){if(text)content.append(node("p",cls,String(text).replace(/\*\*/g,"")));}
@@ -228,6 +231,12 @@
   if(!active||!session)return;const s=snapshot();if(!s?.goal)return;
   const g=s.goal,step=session.step,explain=g.explain?.length?g.explain:[g.why||g.title];
   content.replaceChildren();footer.replaceChildren();editor=null;
+  if(missionPlayer()?.active()){
+   const pos=missionPlayer().position();content.className="pa-content pa-work";back.disabled=busy;topics.disabled=busy;studio.disabled=busy;position.textContent=pos.index+" / "+pos.total;progress.max=pos.total;progress.value=pos.finished?pos.total:pos.index;
+   missionPlayer().draw({content,footer,node,button,title,p,pre,next,redraw:render,exit:exitMission});
+   if(focus){scroll.scrollTop=0;content.querySelector("h1")?.focus({preventScroll:true});}return;
+  }
+  progress.max=6;
   content.className="pa-content"+(["discover","practice","transfer","topics","result"].includes(step)?" pa-work":"");
   back.disabled=busy||step==="discover"||step==="intro";topics.disabled=busy;studio.disabled=busy;
   position.textContent=(s.goalIndex+1)+" / "+s.goalCount;
@@ -318,7 +327,10 @@
    next("Choose next chapter",()=>openTopics());
    button(content,"Review a skill",()=>openTopics());
   }else if(step==="topics"){
-   title("YOUR LEARNING PATH","Choose your pace");
+   title("YOUR LEARNING PATH","Choose your next step");
+   const missionList=window.BioPythonMissions?.missions||[];
+   if(missionList.length){p("RESEARCH MISSIONS","pa-kicker");const list=node("div","pa-mission-list");for(const m of missionList){const b=button(list,"",()=>startMission(m.id));b.className="pa-mission-card";b.append(node("span","pa-small",m.tag+" · "+missionPlayer().status(m.id)),node("strong","",m.title),node("span","pa-small",m.description));}content.append(list);}
+   p("LEARNING PACE","pa-kicker");
    const paceOptions=node("div","pa-mode-options");for(const [id,m] of Object.entries(modes)){const b=button(paceOptions,m.label+" · "+m.description,()=>{pace={mode:id,done:[]};savePace();render(false);});b.setAttribute("aria-pressed",String(pace.mode===id));}content.append(paceOptions);
    p("No timer. Switch whenever you want. Progress is shared across modes.","pa-small");p("Choose a chapter","pa-kicker");
    const chapterSelect=node("select");chapterSelect.setAttribute("aria-label","Chapter");
@@ -352,10 +364,10 @@
   }catch(e){result={ok:false,message:"Python could not complete the run: "+String(e.message||e)};}
   finally{document.removeEventListener("bps:arcade-check",listener);if(example&&typeof priorDraft==="string"&&goalKey===keyAtStart)api().writeDraft(priorDraft);busy=false;render(false);requestAnimationFrame(()=>content.querySelector(".pa-inline-result")?.scrollIntoView({block:"nearest"}));}
  }
- function openTopics(){if(busy)return;session.returnStep=session.step;session.step="topics";persist();render(true);}
+ function openTopics(){if(busy)return;if(missionPlayer()?.active())missionPlayer().leave();if(session.step!=="topics"){session.returnStep=session.step;session.step="topics";persist();}render(true);}
  function openStudio(explore=false){if(busy)return;const sel=$("exercise-skin");sel.value="studio";sel.dispatchEvent(new Event("change"));if(explore)$("view-explore").click();}
  topics.onclick=openTopics;studio.onclick=()=>openStudio();
- back.onclick=()=>{if(busy)return;const step=session.step,g=snapshot().goal;if(step==="topics"||step==="paused"){const target=step==="paused"?(session.pauseStep||"discover"):(session.returnStep||"discover");transition(target,{phase:phaseFor(target,g)});return;}if(step==="concept"&&session.chunk>0){session.chunk--;persist();render(true);return;}const previous={concept:"discover",predict:"discover",reveal:"discover",practice:"discover",transfer:"discover",result:"complete",complete:"discover",chapterEnd:"complete"};const target=previous[step]||"discover";transition(target,{phase:phaseFor(target,g)});};
+ back.onclick=()=>{if(busy)return;if(missionPlayer()?.active()){if(missionPlayer().back())render(true);else exitMission();return;}const step=session.step,g=snapshot().goal;if(step==="topics"||step==="paused"){const target=step==="paused"?(session.pauseStep||"discover"):(session.returnStep||"discover");transition(target,{phase:phaseFor(target,g)});return;}if(step==="concept"&&session.chunk>0){session.chunk--;persist();render(true);return;}const previous={concept:"discover",predict:"discover",reveal:"discover",practice:"discover",transfer:"discover",result:"complete",complete:"discover",chapterEnd:"complete"};const target=previous[step]||"discover";transition(target,{phase:phaseFor(target,g)});};
  function resize(){const v=window.visualViewport;root.style.setProperty("--pa-height",(v?.height||window.innerHeight)+"px");root.style.setProperty("--pa-top",(v?.offsetTop||0)+"px");}
  window.visualViewport?.addEventListener("resize",resize);window.visualViewport?.addEventListener("scroll",resize);window.addEventListener("resize",resize);resize();
  window.BioPythonProgressive={update(detail,show){

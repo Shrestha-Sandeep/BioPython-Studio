@@ -76,3 +76,18 @@ body.progressive-active>.topbar,body.progressive-active>#app-layout{display:none
 #progressive-arcade .pa-metrics,#progressive-arcade .pa-group-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #progressive-arcade .pa-metric{display:flex;flex-direction:column;gap:3px;padding:12px;border:1px solid var(--pa-line);border-radius:10px}
 #progressive-arcade .pa-metric strong{font-size:26px;font-variant-numeric:tabular-nums;color:var(--pa-accent)}
+
+/* Research missions live inside the existing Arcade shell. */
+#progressive-arcade .pa-mission-list{display:grid;gap:8px}
+#progressive-arcade button.pa-mission-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;padding:13px 15px}
+#progressive-arcade .pa-mission-card strong{font-size:17px}
+#progressive-arcade .pa-mission-table{display:grid;border:1px solid var(--pa-line);border-radius:12px;overflow:hidden}
+#progressive-arcade .pa-mission-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--pa-line)}
+#progressive-arcade .pa-mission-row:last-child{border-bottom:0}
+#progressive-arcade .pa-mission-row strong{text-align:right;font-variant-numeric:tabular-nums;color:var(--pa-accent);overflow-wrap:anywhere}
+#progressive-arcade .pa-mission-bars{display:grid;gap:12px}
+#progressive-arcade .pa-mission-bar{display:grid;grid-template-columns:110px minmax(0,1fr) 28px;align-items:center;gap:10px}
+#progressive-arcade .pa-mission-track{height:15px;background:#243642;border-radius:4px;overflow:hidden}
+#progressive-arcade .pa-mission-fill{height:100%;background:#64e3bb;border-radius:4px}
+#progressive-arcade .pa-mission-pixels{aspect-ratio:5/4}
+#progressive-arcade .pa-options button[aria-pressed="true"]{border-color:var(--pa-accent);background:#193a34;color:#9cf4d7}
