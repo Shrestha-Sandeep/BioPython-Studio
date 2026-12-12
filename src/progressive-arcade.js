@@ -24,7 +24,22 @@
  const scroll=node("section","pa-scroll"),content=node("div","pa-content"),footer=node("footer","pa-footer");scroll.append(content);root.append(header,scroll,footer);document.body.append(root);
  const snapshot=()=>api()?.snapshot();
  const missionPlayer=()=>window.BioPythonMissionPlayer;
- function exitMission(){missionPlayer()?.leave();if(session.step!=="topics")openTopics();else render(true);}
+ const navigator=()=>window.BioPythonNavigator;
+ const navKey="biopython.arcade-navigator.v1";
+ let focusTrack="image",pathPanel="main";
+ try{const x=JSON.parse(localStorage.getItem(navKey)||"null");if(navigator()?.tracks[x?.track])focusTrack=x.track;}catch{}
+ function setTrack(id){if(!navigator()?.tracks[id])return;focusTrack=id;try{localStorage.setItem(navKey,JSON.stringify({track:id}));}catch{};pathPanel="main";render(true);}
+ function navRecords(){const all={};for(const c of api().chapters()){try{const stored=JSON.parse(localStorage.getItem("biopython."+c.id.toLowerCase()+".v1")||"null");Object.assign(all,stored?.progress||{});}catch{}}Object.assign(all,snapshot()?.records||{});return all;}
+ function recommendation(){const ms={};for(const m of window.BioPythonMissions?.missions||[])ms[m.id]=missionPlayer().status(m.id);return navigator()?.recommend(focusTrack,navRecords(),ms);}
+ async function openRecommendation(item){if(!item||busy)return;if(item.type==="mission"){startMission(item.id);return;}const before=snapshot();if(!before)return;
+  if(session.step==="topics"){session.step=session.returnStep||"discover";persist();}
+  if(item.chapter!==before.chapterId){busy=true;render();try{await api().selectChapter(item.chapter);}finally{busy=false;}}
+  const s=snapshot();const n=s?.goals.findIndex(g=>g.id===item.id)??-1;
+  if(s?.chapterId!==item.chapter||n<0){openTopics();feedback("Could not open this skill. Try again.",true);return;}
+  if(n!==s.goalIndex)api().selectGoal(n);
+  if(item.review)startPractice(true);else if(session.step==="complete"||session.step==="chapterEnd"||session.step==="topics")transition("discover",{phase:"learn"});else{const desired=phaseFor(session.step,snapshot().goal);if(desired&&snapshot().phase!==desired)transition(session.step,{phase:desired});else render(true);}
+ }
+ function exitMission(){missionPlayer()?.leave();pathPanel="main";if(session.step!=="topics")openTopics();else render(true);}
  function startMission(id){if(busy)return;if(missionPlayer()?.start(id))render(true);}
  function persist(){if(!goalKey||!session)return;saved[goalKey]=session;try{localStorage.setItem(key,JSON.stringify(saved));}catch{}}
  function button(parent,label,fn,primary=false){const b=node("button",primary?"pa-primary":"",label);b.type="button";b.disabled=busy;b.addEventListener("click",fn);parent.append(b);return b;}
@@ -33,7 +48,7 @@
  function title(kicker,text){p(kicker,"pa-kicker");const h=node("h1","",text);h.tabIndex=-1;content.append(h);}
  function next(label,fn){return button(footer,label,fn,true);}
  function transition(stage,{phase,reset=false}={}){
-  if(busy)return;result=null;if(phase&&snapshot()?.phase!==phase)session.inlinePassed=false;session.step=stage;if(reset)session.chunk=0;persist();
+  if(busy)return;if(stage!=="paused"&&pace.done.length>=modes[pace.mode].target){pace.done=[];savePace();}result=null;if(phase&&snapshot()?.phase!==phase)session.inlinePassed=false;session.step=stage;if(reset)session.chunk=0;persist();
   inTransition=true;try{if(phase&&snapshot()?.phase!==phase)api().selectPhase(phase);}finally{inTransition=false;}
   render(true);
  }
@@ -86,11 +101,8 @@
  function showCheckpoint(parent){
   const limit=modes[pace.mode].target;
   if(!Number.isFinite(limit)||pace.done.length<limit)return;
-  const panel=node("div","pa-checkpoint");panel.append(node("p","","Natural stopping point"),node("p","pa-small",pace.done.length+" meaningful interaction"+(pace.done.length===1?"":"s")+" in this session. Your place is saved."));
-  const actions=node("div","pa-options");
-  button(actions,"Pause here",()=>{session.pauseStep=session.step;session.step="paused";persist();render(true);});
-  button(actions,"Keep going",()=>{pace.done=[];savePace();panel.remove();});
-  panel.append(actions);parent.append(panel);
+  const panel=node("div","pa-checkpoint pa-quiet-checkpoint");panel.append(node("span","pa-small","Progress saved"));
+  button(panel,"Pause here",()=>{session.pauseStep=session.step;session.step="paused";persist();render(true);});parent.append(panel);
  }
  function showDiscovery(g,s){
   const a=window.BioPythonDiscovery?.catalog[g.id];
@@ -209,9 +221,10 @@
   }
   if(revealed){
     reveal.append(node("p","pa-kicker","THE IDEA"));
-    const explanation=(a?g.why:(g.explain?.[0]||g.why)||"").replace(/\*\*/g,"");reveal.append(node("p","",explanation));
+    const explanation=(g.explain?.[0]||g.why||"").replace(/\*\*/g,"");if(!a)reveal.append(node("p","",explanation));
     if(a?.code)reveal.append(node("pre","",a.code));
     if(session.discoveryDetails){
+      if(a&&g.why)reveal.append(node("p","",g.why));
       for(const line of (g.explain||[]).slice(a?0:1))reveal.append(node("p","",line.replace(/\*\*/g,"")));
       if(g.scientific_boundary)reveal.append(node("p","pa-small",g.scientific_boundary));
       button(reveal,"Watch narrated tutorial",showTutorial);
@@ -245,7 +258,7 @@
    showDiscovery(g,s);
   }else if(step==="paused"){
    title("SAVED · "+modes[pace.mode].label.toUpperCase(),"Resume whenever you want");
-   p("Your exact interaction and Python draft are saved on this browser.");
+   p("Your place is saved.");
    next("Resume",()=>{const target=session.pauseStep||(["discover","practice","transfer","complete"].includes(session.returnStep)?session.returnStep:"discover");pace.done=[];savePace();transition(target,{phase:phaseFor(target,g)});});
    button(content,"Choose another topic",openTopics);
   }else if(step==="intro"){
@@ -320,28 +333,50 @@
    for(const phase of ["apply","prove"]){const r=records[g.id+":"+phase];if(r)p((phase==="apply"?"Practice":"Transfer")+": "+String(r.status).replaceAll("_"," "));}
    if(g.scientific_boundary)p(g.scientific_boundary,"pa-small");
    next("Next skill",()=>selectNext());
-   button(content,"Review this skill",()=>startPractice(true));
+   button(content,"Recommended next step",openTopics);
   }else if(step==="chapterEnd"){
    title("CHAPTER COMPLETE","Choose your next step");
-   p("You reached the end of the chapter. Review skipped or assisted skills, or choose another chapter. This is not a mastery certificate.");
-   next("Choose next chapter",()=>openTopics());
-   button(content,"Review a skill",()=>openTopics());
+   p("Your progress is saved. Choose what to learn next.");
+   next("Find my next skill",()=>openTopics());
   }else if(step==="topics"){
-   title("YOUR LEARNING PATH","Choose your next step");
-   const missionList=window.BioPythonMissions?.missions||[];
-   if(missionList.length){p("RESEARCH MISSIONS","pa-kicker");const list=node("div","pa-mission-list");for(const m of missionList){const b=button(list,"",()=>startMission(m.id));b.className="pa-mission-card";b.append(node("span","pa-small",m.tag+" · "+missionPlayer().status(m.id)),node("strong","",m.title),node("span","pa-small",m.description));}content.append(list);}
-   p("LEARNING PACE","pa-kicker");
-   const paceOptions=node("div","pa-mode-options");for(const [id,m] of Object.entries(modes)){const b=button(paceOptions,m.label+" · "+m.description,()=>{pace={mode:id,done:[]};savePace();render(false);});b.setAttribute("aria-pressed",String(pace.mode===id));}content.append(paceOptions);
-   p("No timer. Switch whenever you want. Progress is shared across modes.","pa-small");p("Choose a chapter","pa-kicker");
-   const chapterSelect=node("select");chapterSelect.setAttribute("aria-label","Chapter");
-   for(const c of api().chapters()){const option=node("option","",c.id+" · "+c.title);option.value=c.id;chapterSelect.append(option);}chapterSelect.value=s.chapterId;content.append(chapterSelect);
-   const goalSelect=node("select");goalSelect.setAttribute("aria-label","Skill");
-   for(const [i,g2] of s.goals.entries()){const status=s.records[g2.id+":prove"]?.status||s.records[g2.id+":apply"]?.status;const o=node("option","",(i+1)+". "+g2.title+(status?" · "+status.replaceAll("_"," "):""));o.value=String(i);goalSelect.append(o);}goalSelect.value=String(s.goalIndex);content.append(goalSelect);
-   chapterSelect.onchange=()=>{goalSelect.hidden=chapterSelect.value!==s.chapterId;};
-   next("Open",async()=>{const chosenChapter=chapterSelect.value,chosenGoal=Number(goalSelect.value);if(chosenChapter!==s.chapterId){busy=true;render();try{await api().selectChapter(chosenChapter);}finally{busy=false;if(snapshot()?.chapterId===chosenChapter&&session.step==="topics")session.step="discover";persist();render(true);}}else{session.step=session.returnStep||"discover";persist();if(chosenGoal!==s.goalIndex)api().selectGoal(chosenGoal);else transition(session.step,{phase:phaseFor(session.step,s.goal)});}});
-   const due=s.goals.map((goal,i)=>{const a=s.records[goal.id+":apply"],v=s.records[goal.id+":prove"];const r=v||a;const age=r?.last_attempt?Date.now()-Date.parse(r.last_attempt):Infinity;const weak=r&&["skipped","guided","needs_review"].includes(r.status);const passed=r&&String(r.status).endsWith("passed");return {i,title:goal.title,due:weak||passed&&age>=(v?7:3)*86400000,weak};}).filter(x=>x.due).sort((a,b)=>Number(b.weak)-Number(a.weak)||a.i-b.i);
-   if(due.length){p("Suggested review","pa-kicker");button(content,due[0].title,()=>{session.step=session.returnStep||"discover";persist();if(due[0].i!==s.goalIndex)api().selectGoal(due[0].i);startPractice(true);});p(due.length+" skill"+(due.length===1?"":"s")+" suggested in this chapter based on practice evidence, not a mastery score.","pa-small");}
-   button(content,"Return to learning",()=>{const target=session.returnStep||"discover";transition(target,{phase:phaseFor(target,g)});});
+   const rec=recommendation();
+   const resume=()=>{pathPanel="main";const target=session.returnStep||"discover";transition(target,{phase:phaseFor(target,g)});};
+   if(pathPanel==="main"){
+    title("YOUR LEARNING PATH","What next?");
+    if(rec){
+     const card=node("div","pa-nav-recommend");card.append(node("span","pa-kicker",rec.reason.toUpperCase()),node("strong","",rec.title),node("span","pa-small",rec.type==="mission"?"5 connected interactions":"One small skill"));content.append(card);
+     next(rec.type==="mission"?"Open mission":"Start skill",()=>openRecommendation(rec));
+    }else{
+     p("You've practiced the selected path. Try a mission or another focus.","pa-small");next("Resume lesson",resume);
+    }
+    const shortcuts=node("div","pa-nav-shortcuts");
+    button(shortcuts,"Resume current lesson",resume);
+    button(shortcuts,"Change focus · "+navigator().tracks[focusTrack].label,()=>{pathPanel="focus";render(true);});
+    button(shortcuts,"Browse missions",()=>{pathPanel="missions";render(true);});
+    button(shortcuts,"All chapters",()=>{pathPanel="chapters";render(true);});
+    button(shortcuts,"Pace · "+modes[pace.mode].label,()=>{pathPanel="pace";render(true);});
+    content.append(shortcuts);
+    const why=node("details");why.append(node("summary","","How suggestions work"),node("p","pa-small","Based on your selected focus, completed missions and recorded Python practice. No inferred mastery. Image AI is the initial focus; change it anytime."));content.append(why);
+   }else if(pathPanel==="focus"){
+    title("LEARNING FOCUS","What interests you?");
+    const choices=node("div","pa-mode-options");for(const [id,t] of Object.entries(navigator().tracks)){const b=button(choices,t.label,()=>setTrack(id));b.setAttribute("aria-pressed",String(id===focusTrack));}content.append(choices);p("Change anytime. Existing progress stays.","pa-small");next("Back",()=>{pathPanel="main";render(true);});
+   }else if(pathPanel==="pace"){
+    title("LEARNING PACE","Choose your pace");
+    const choices=node("div","pa-mode-options");for(const [id,m] of Object.entries(modes)){const b=button(choices,m.label+" · "+m.description,()=>{pace={mode:id,done:[]};savePace();pathPanel="main";render(true);});b.setAttribute("aria-pressed",String(pace.mode===id));}content.append(choices);next("Back",()=>{pathPanel="main";render(true);});
+   }else if(pathPanel==="missions"){
+    title("RESEARCH MISSIONS","Pick a mission");
+    const list=node("div","pa-mission-list");for(const m of window.BioPythonMissions?.missions||[]){const b=button(list,"",()=>startMission(m.id));b.className="pa-mission-card";b.append(node("strong","",m.title),node("span","pa-small",missionPlayer().status(m.id)+" · 5 steps"));}content.append(list);
+    next("Back",()=>{pathPanel="main";render(true);});
+   }else if(pathPanel==="chapters"){
+    title("FULL CURRICULUM","Choose a chapter");
+    const chapterSelect=node("select");chapterSelect.setAttribute("aria-label","Chapter");
+    for(const c of api().chapters()){const option=node("option","",c.id+" · "+c.title);option.value=c.id;chapterSelect.append(option);}chapterSelect.value=s.chapterId;content.append(chapterSelect);
+    const goalSelect=node("select");goalSelect.setAttribute("aria-label","Skill");
+    for(const [i,g2] of s.goals.entries()){const status=s.records[g2.id+":prove"]?.status||s.records[g2.id+":apply"]?.status;const o=node("option","",(i+1)+". "+g2.title+(status?" · "+status.replaceAll("_"," "):""));o.value=String(i);goalSelect.append(o);}goalSelect.value=String(s.goalIndex);content.append(goalSelect);
+    chapterSelect.onchange=()=>{goalSelect.hidden=chapterSelect.value!==s.chapterId;};
+    next("Open",async()=>{const chosenChapter=chapterSelect.value,chosenGoal=Number(goalSelect.value);session.step=session.returnStep||"discover";persist();pathPanel="main";if(chosenChapter!==s.chapterId){busy=true;render();try{await api().selectChapter(chosenChapter);}finally{busy=false;if(snapshot()?.chapterId===chosenChapter&&session.step==="topics"){session.step=session.returnStep||"discover";persist();}render(true);}}else if(chosenGoal!==s.goalIndex){api().selectGoal(chosenGoal);if(session.step==="topics")transition(session.returnStep||"discover",{phase:phaseFor(session.returnStep||"discover",snapshot().goal)});}else transition(session.step,{phase:phaseFor(session.step,g)});});
+    button(content,"Back to path",()=>{pathPanel="main";render(true);});
+   }
   }
   if(focus){scroll.scrollTop=0;content.querySelector("h1")?.focus({preventScroll:true});}
  }
@@ -364,10 +399,10 @@
   }catch(e){result={ok:false,message:"Python could not complete the run: "+String(e.message||e)};}
   finally{document.removeEventListener("bps:arcade-check",listener);if(example&&typeof priorDraft==="string"&&goalKey===keyAtStart)api().writeDraft(priorDraft);busy=false;render(false);requestAnimationFrame(()=>content.querySelector(".pa-inline-result")?.scrollIntoView({block:"nearest"}));}
  }
- function openTopics(){if(busy)return;if(missionPlayer()?.active())missionPlayer().leave();if(session.step!=="topics"){session.returnStep=session.step;session.step="topics";persist();}render(true);}
+ function openTopics(){if(busy)return;if(missionPlayer()?.active())missionPlayer().leave();pathPanel="main";if(session.step!=="topics"){session.returnStep=session.step;session.step="topics";persist();}render(true);}
  function openStudio(explore=false){if(busy)return;const sel=$("exercise-skin");sel.value="studio";sel.dispatchEvent(new Event("change"));if(explore)$("view-explore").click();}
  topics.onclick=openTopics;studio.onclick=()=>openStudio();
- back.onclick=()=>{if(busy)return;if(missionPlayer()?.active()){if(missionPlayer().back())render(true);else exitMission();return;}const step=session.step,g=snapshot().goal;if(step==="topics"||step==="paused"){const target=step==="paused"?(session.pauseStep||"discover"):(session.returnStep||"discover");transition(target,{phase:phaseFor(target,g)});return;}if(step==="concept"&&session.chunk>0){session.chunk--;persist();render(true);return;}const previous={concept:"discover",predict:"discover",reveal:"discover",practice:"discover",transfer:"discover",result:"complete",complete:"discover",chapterEnd:"complete"};const target=previous[step]||"discover";transition(target,{phase:phaseFor(target,g)});};
+ back.onclick=()=>{if(busy)return;if(missionPlayer()?.active()){if(missionPlayer().back())render(true);else exitMission();return;}const step=session.step,g=snapshot().goal;if(step==="topics"&&pathPanel!=="main"){pathPanel="main";render(true);return;}if(step==="topics"||step==="paused"){const target=step==="paused"?(session.pauseStep||"discover"):(session.returnStep||"discover");transition(target,{phase:phaseFor(target,g)});return;}if(step==="concept"&&session.chunk>0){session.chunk--;persist();render(true);return;}const previous={concept:"discover",predict:"discover",reveal:"discover",practice:"discover",transfer:"discover",result:"complete",complete:"discover",chapterEnd:"complete"};const target=previous[step]||"discover";transition(target,{phase:phaseFor(target,g)});};
  function resize(){const v=window.visualViewport;root.style.setProperty("--pa-height",(v?.height||window.innerHeight)+"px");root.style.setProperty("--pa-top",(v?.offsetTop||0)+"px");}
  window.visualViewport?.addEventListener("resize",resize);window.visualViewport?.addEventListener("scroll",resize);window.addEventListener("resize",resize);resize();
  window.BioPythonProgressive={update(detail,show){

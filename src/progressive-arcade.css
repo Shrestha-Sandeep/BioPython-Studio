@@ -91,3 +91,12 @@ body.progressive-active>.topbar,body.progressive-active>#app-layout{display:none
 #progressive-arcade .pa-mission-fill{height:100%;background:#64e3bb;border-radius:4px}
 #progressive-arcade .pa-mission-pixels{aspect-ratio:5/4}
 #progressive-arcade .pa-options button[aria-pressed="true"]{border-color:var(--pa-accent);background:#193a34;color:#9cf4d7}
+
+/* Compact focus navigator and low-friction checkpoints */
+#progressive-arcade .pa-nav-recommend{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid #41635c;border-radius:14px;background:#172a2c}
+#progressive-arcade .pa-nav-recommend strong{font-size:clamp(21px,5vw,27px);line-height:1.2}
+#progressive-arcade .pa-nav-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#progressive-arcade .pa-nav-shortcuts button{text-align:left;font-size:13px;padding:9px 10px}
+#progressive-arcade .pa-nav-shortcuts button:first-child{grid-column:1/-1}
+#progressive-arcade .pa-quiet-checkpoint{display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:5px 10px;background:transparent;border:none}
+#progressive-arcade .pa-quiet-checkpoint button{font-size:13px;min-height:36px;padding:6px 12px}
