@@ -20,6 +20,7 @@
   <script defer src="./src/course-teaching.js"></script>
   <script defer src="./src/course-adapter.js"></script>
   <script defer src="./src/ui-first-2.js"></script>
+  <template id="chapter-tutorial-assets">
   <script defer src="./src/tutorials/p01-data.js"></script>
   <script defer src="./src/tutorials/p02-data.js"></script>
   <script defer src="./src/tutorials/p03-data.js"></script>
@@ -59,6 +60,7 @@
   <script defer src="./src/tutorials/a05-data.js"></script>
   <script defer src="./src/tutorials/a06-data.js"></script>
   <script defer src="./src/tutorials/a07-data.js"></script>
+  </template>
   <script defer src="./src/tutorials/p01-viewer.js"></script>
   <link rel="stylesheet" href="./src/p01-pilot.css">
   <link rel="stylesheet" href="./src/ui-first-2.css">
@@ -97,12 +99,17 @@
       <button id="view-explore" type="button" aria-pressed="false">Explore</button>
     </div>
     <button class="icon-button" id="reference-toggle" aria-controls="reference" aria-expanded="false" aria-label="Help" title="Help" type="button">?</button>
+    <details id="display-options">
+      <summary>Settings</summary>
+      <div class="display-options-panel">
     <select id="exercise-skin" aria-label="Exercise skin" hidden>
       <option value="studio">Studio</option>
       <option value="arcade">Arcade</option>
     </select>
     <button class="subtle-button" id="exercise-sound" type="button" aria-pressed="false" hidden>Sound off</button>
     <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Theme">☼</button>
+      </div>
+    </details>
   </div>
 </header>
 

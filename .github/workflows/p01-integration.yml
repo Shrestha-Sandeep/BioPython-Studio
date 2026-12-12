@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: JavaScript syntax
-        run: node --check src/ui-first.js && node --check src/p01-adapter.js && node --check src/p01-worker.mjs
+        run: node --check src/ui-first.js && node --check src/course-adapter.js && node --check src/p01-worker.mjs
       - name: Original frozen UI regression tests
         run: node --test tests/preview.test.mjs tests/witz_sources.test.mjs
       - name: Author-free P01 import contract

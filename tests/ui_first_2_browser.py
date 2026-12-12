@@ -60,7 +60,9 @@ def check_browser():
                 assert page.locator("#course-arcade").is_visible()
                 assert page.locator("#exercise-skin").input_value() == "arcade"
                 assert page.locator("#arcade-controls").is_visible()
+                page.locator("#display-options summary").click()
                 page.locator("#exercise-skin").select_option("studio")
+                page.locator("#display-options summary").click()
                 assert page.locator("#arcade-controls").is_hidden()
                 assert page.locator("#first-exercise").is_visible(), f"First guided task not visible at {width}px"
                 assert page.locator("#page-title").inner_text().strip() != "Python workspace"
