@@ -13,3 +13,6 @@ Design for low cognitive friction, not shorter scientific content. Start with an
 
 ## Validation and limits
 Curated activities cover only explicitly authored goals; the generic prediction path is available elsewhere. Add more visual and noncoding activities by content authoring, not invented generic scores. The quick/focus targets count distinct interactions, not minutes or mastery. Session preferences live on the device. Browser, phone keyboard, actual Python worker and curriculum regression testing are required before calling this fully validated.
+
+## Rich interaction expansion
+Added exact-set pixel selection, multiple-select, ordered workflows, display contrast, annotation overlap, quality trimming, group-safe splitting and classification-cutoff labs. Feedback is computed from synthetic examples, not a simulated Python execution. Learners can move directly to actual Python transfer or receive guided practice. Do not expose the explanation before an authored interaction; hide secondary actions after an answer.

@@ -92,7 +92,8 @@
  function showDiscovery(g,s){
   const a=window.BioPythonDiscovery?.catalog[g.id];
   title(s.chapterId+" · "+g.title,a?.prompt||g.worked_example?.predict||"What do you expect?");
-  const context=node("p","pa-small",g.why||"");content.append(context);
+  // Keep the solution out of the prompt. Reveal the motivation only after an interaction.
+  if(!a){const context=node("p","pa-small",g.why||"");content.append(context);}
   const reveal=node("div","pa-reveal");let revealed=false;
   const actions=node("div","pa-options");
   function finish(){
@@ -112,6 +113,65 @@
       if(answer){const f=node("p","pa-feedback",answer.message);f.setAttribute("role","status");if(!answer.correct)f.dataset.error="";reveal.append(f);}
       revealed=true;
     }
+  }else if(["order","select","pixels"].includes(a?.kind)){
+    const lib=window.BioPythonDiscovery;
+    const isOrder=a.kind==="order",isPixels=a.kind==="pixels";
+    let picked=Array.isArray(session.picked)?session.picked.filter(Number.isInteger):[];
+    const options=isOrder?a.steps:isPixels?a.grid.flat().map(String):a.choices;
+    p(a.stimulus||a.note,"pa-small");
+    const holder=node("div",isPixels?"pa-pick-grid":"pa-choice-group");
+    if(isPixels)holder.style.gridTemplateColumns="repeat("+a.grid[0].length+",minmax(0,1fr))";
+    const selection=node("p","pa-selection");
+    const check=next("Check",()=>{session.answerCorrect=lib.assess(a,picked);finish();});
+    function update(){
+      session.picked=[...picked];session.discovered=false;session.answerCorrect=null;persist();
+      holder.querySelectorAll("button").forEach((b,i)=>{const j=picked.indexOf(i);b.setAttribute("aria-pressed",String(j>=0));b.textContent=isOrder&&j>=0?(j+1)+". "+options[i]:options[i];});
+      selection.textContent=isOrder?(picked.length?picked.map(i=>options[i]).join(" → "):"Tap steps in order. Tap again to remove."):(picked.length+" selected");
+      check.disabled=isOrder?picked.length!==options.length:picked.length===0;
+    }
+    options.forEach((value,i)=>{const b=button(holder,value,()=>{const j=picked.indexOf(i);if(j>=0)picked.splice(j,1);else picked.push(i);if(session.discovered){session.picked=[...picked];session.discovered=false;session.answerCorrect=null;persist();render(false);}else update();});b.className=isPixels?"pa-pixel-button":"pa-choice";if(isPixels)b.setAttribute("aria-label","Row "+(Math.floor(i/a.grid[0].length))+", column "+(i%a.grid[0].length)+", value "+value);});
+    content.append(holder,selection);
+    if(session.discovered){
+      holder.querySelectorAll("button").forEach((b,i)=>{const j=picked.indexOf(i);b.setAttribute("aria-pressed",String(j>=0));if(isOrder&&j>=0)b.textContent=(j+1)+". "+options[i];});
+      selection.textContent=isOrder?picked.map(i=>options[i]).join(" → "):picked.length+" selected";
+      const f=node("p","pa-feedback",(session.answerCorrect?"Correct. ":"Not quite. ")+a.feedback);if(!session.answerCorrect)f.dataset.error="";reveal.append(f);
+      if(!session.answerCorrect){const correct=isOrder?a.solution.map(i=>options[i]).join(" → "):isPixels?a.correct.map(i=>"("+Math.floor(i/a.grid[0].length)+", "+(i%a.grid[0].length)+")").join(", "):a.correct.map(i=>options[i]).join("; ");reveal.append(node("p","pa-small","Expected: "+correct));}
+      check.remove();revealed=true;
+    }else update();
+  }else if(["contrast","quality","classifier","overlap","groups"].includes(a?.kind)){
+    const lib=window.BioPythonDiscovery;
+    const panel=node("div","pa-lab");const summary=node("p","pa-feedback");summary.setAttribute("role","status");
+    if(a.kind==="groups"){
+      p("Choose animals to hold out. Each animal has three correlated fields.","pa-small");
+      let chosen=Array.isArray(session.testGroups)?session.testGroups.filter(x=>["A","B","C","D"].includes(x)):[];
+      const grid=node("div","pa-group-grid");
+      function paint(){grid.replaceChildren();for(const name of ["A","B","C","D"]){const held=chosen.includes(name);const b=button(grid,"Animal "+name+" · "+(held?"Test":"Train"),()=>{chosen=held?chosen.filter(x=>x!==name):[...chosen,name];session.testGroups=chosen;session.discovered=false;persist();if(revealed){render(false);}else paint();});b.setAttribute("aria-pressed",String(held));}const r=lib.groupStats(chosen);summary.textContent="Train: "+(r.train.join(", ")||"none")+" · Test: "+(r.test.join(", ")||"none")+(r.valid?". Groups are disjoint.":". Both sets must contain animals.");if(check)check.disabled=!r.valid;}
+      panel.append(grid,summary);let check=null;if(!session.discovered)check=next("Explain this split",finish);paint();
+    }else{
+      const config={contrast:[20,255,255,"Display maximum"],quality:[0,40,20,"Minimum trailing quality"],classifier:[0,100,50,"Probability cutoff (%)"],overlap:[0,4,1,"Horizontal shift (pixels)"]}[a.kind];
+      const visual=node("div","pa-lab-visual"),label=node("label","pa-slider-label",config[3]),out=node("output");label.append(out);
+      const slider=node("input","pa-slider");slider.type="range";slider.min=config[0];slider.max=config[1];slider.step=1;slider.value=String(Number.isFinite(session.labValue)?session.labValue:config[2]);slider.setAttribute("aria-label",config[3]);
+      panel.append(visual,label,slider,summary);
+      function paint(){
+       const v=Number(slider.value);out.textContent=String(v);visual.replaceChildren();
+       if(a.kind==="contrast"){
+        const grid=node("div","pa-pixels");grid.style.gridTemplateColumns="repeat(8,1fr)";grid.setAttribute("role","img");grid.setAttribute("aria-label","Display-scaled synthetic intensity image");
+        for(const x of lib.pixels.flat()){const n=Math.min(255,Math.round(255*x/v));const cell=node("span");cell.style.background="rgb("+n+","+n+","+n+")";grid.append(cell);}visual.append(grid);
+        summary.textContent=lib.pixels.flat().filter(x=>x>=v).length+" / 48 pixels display at maximum brightness. Source values are unchanged.";
+       }else if(a.kind==="quality"){
+        const r=lib.trimQuality(v),bars=node("div","pa-quality-bars");for(const [i,q] of lib.qualities.entries()){const item=node("div","pa-quality-item");const bar=node("div","pa-quality-bar");bar.style.height=(q*2)+"px";bar.dataset.trimmed=String(i>=r.end);item.append(node("span","",String(q)),bar,node("strong","",lib.bases[i]));bars.append(item);}visual.append(bars);summary.textContent="Retained: "+(r.sequence||"none")+" · Removed "+(lib.bases.length-r.end)+" trailing bases. Internal bases are not removed.";
+       }else if(a.kind==="classifier"){
+        const r=lib.classifierStats(v/100),grid=node("div","pa-metrics");for(const [name,value] of [["True positive",r.tp],["False positive",r.fp],["True negative",r.tn],["False negative",r.fn]]){const m=node("div","pa-metric");m.append(node("strong","",String(value)),node("span","pa-small",name));grid.append(m);}visual.append(grid);summary.textContent="Sensitivity "+Math.round(r.sensitivity*100)+"% · Specificity "+Math.round(r.specificity*100)+"% (8 synthetic samples).";
+       }else{
+        const r=lib.overlapStats(v),grid=node("div","pa-pixels pa-overlap");grid.style.gridTemplateColumns="repeat(8,1fr)";grid.setAttribute("role","img");grid.setAttribute("aria-label","Reference mask and shifted prediction");
+        for(let i=0;i<40;i++){const cell=node("span");const ref=r.ref.includes(i),pred=r.pred.includes(i);cell.style.background=ref&&pred?"#67e2b2":ref?"#5c88c7":pred?"#d3a26b":"#182630";grid.append(cell);}visual.append(grid,node("p","pa-small","Blue: reference · Amber: prediction · Green: intersection"));summary.textContent="Intersection "+r.intersection+" px · Union "+r.union+" px · IoU "+r.iou.toFixed(2)+".";
+       }
+      }
+      slider.addEventListener("input",()=>{session.labValue=Number(slider.value);persist();paint();});paint();
+      if(!session.discovered)next("Explain what changed",finish);
+    }
+    content.append(panel,node("p","pa-small","Synthetic teaching data; not a validated experimental result."));
+    if(session.discovered)revealed=true;
   }else if(a?.kind==="threshold"){
     const lib=window.BioPythonDiscovery;
     const plot=node("div","pa-threshold-grid");
@@ -146,25 +206,23 @@
   }
   if(revealed){
     reveal.append(node("p","pa-kicker","THE IDEA"));
-    const explanation=(g.explain?.[0]||g.why||"").replace(/\*\*/g,"");reveal.append(node("p","",explanation));
+    const explanation=(a?g.why:(g.explain?.[0]||g.why)||"").replace(/\*\*/g,"");reveal.append(node("p","",explanation));
     if(a?.code)reveal.append(node("pre","",a.code));
     if(session.discoveryDetails){
-      for(const line of (g.explain||[]).slice(1))reveal.append(node("p","",line.replace(/\*\*/g,"")));
+      for(const line of (g.explain||[]).slice(a?0:1))reveal.append(node("p","",line.replace(/\*\*/g,"")));
       if(g.scientific_boundary)reveal.append(node("p","pa-small",g.scientific_boundary));
       button(reveal,"Watch narrated tutorial",showTutorial);
     }else button(reveal,"Explain more",()=>{session.discoveryDetails=true;persist();render(false);});
     content.append(reveal);
     showCheckpoint(content);
-    if(a?.kind==="choice"&&session.choice!==a.correct&&hasCheck(g,"apply")){
+    if(((a?.kind==="choice"&&session.choice!==a.correct)||(["order","select","pixels"].includes(a?.kind)&&session.answerCorrect!==true))&&hasCheck(g,"apply")){
       next("Guided practice",()=>startPractice(false));
     }else next("Try it on new data",()=>startPractice(true));
     if(!hasCheck(g,"apply")&&!hasCheck(g,"prove"))footer.querySelector(".pa-primary").textContent="Explore with Python";
   }else if(a?.kind==="choice"){
     const primary=next("Choose an answer",()=>{});primary.disabled=true;
   }
-  if(hasCheck(g,"prove")||hasCheck(g,"apply"))button(actions,"I know this — test me",()=>startPractice(true));
-  button(actions,"Skip for now",()=>selectNext(true));
-  content.append(actions);
+  if(!revealed){if(hasCheck(g,"prove")||hasCheck(g,"apply"))button(actions,"I know this — test me",()=>startPractice(true));button(actions,"Skip for now",()=>selectNext(true));content.append(actions);}
  }
  function render(focus=false){
   if(!active||!session)return;const s=snapshot();if(!s?.goal)return;
