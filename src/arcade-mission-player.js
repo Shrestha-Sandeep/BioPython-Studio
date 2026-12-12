@@ -45,7 +45,7 @@
    let selected=Array.isArray(a.answer)?[...a.answer]:[];
    const group=node("div","pa-choice-group"),n=node("p","pa-small");let check;
    function paint(){group.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",String(selected.includes(i))));n.textContent=selected.length+" selected";if(check)check.disabled=!selected.length||a.done;}
-   item.options.forEach((v,i)=>{const b=button(group,v,()=>{selected=selected.includes(i)?selected.filter(x=>x!==i):[...selected,i];a.answer=[...selected];a.attempts=0;a.correct=null;save();paint();});b.className="pa-choice";b.disabled=a.done;});
+   item.options.forEach((v,i)=>{const b=button(group,v,()=>{selected=selected.includes(i)?selected.filter(x=>x!==i):[...selected,i];a.answer=[...selected];save();paint();});b.className="pa-choice";b.disabled=a.done;});
    content.append(group,n);if(!a.done)check=next("Check selection",()=>commit(selected));paint();
   }else if(item.kind==="counts"){
    const x=lib.exopherReport();rows(x.totals.map(([animal,group,value])=>[animal+" · "+group,value]));
