@@ -67,7 +67,7 @@ assert cases_count==237,cases_count
 adapter=(ROOT/"src/course-adapter.js").read_text(encoding="utf-8")
 for needle in ("const N_IDS=","const L_IDS=","stageOf=id","lastN=","lastL=","biopython."+"" ):
     assert needle in adapter,needle
-assert "if(!chapters[activeId])activeId=\"P01\"" in adapter
+assert "if (!KEYS[activeId]) activeId=\"P01\"" in adapter
 
 # Source attribution remains explicit.
 for cid in expected:

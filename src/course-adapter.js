@@ -13,7 +13,43 @@ const IDS=[...P_IDS,...I_IDS,...N_IDS,...L_IDS,...A_IDS];
 const GOAL_COUNTS={P01:7,P02:4,P03:7,P04:6,P05:6,P06:6,I01:8,I02:6,I03:10,I04:6,I05:6,I06:7,I07:7,I08:8,I09:6,I10:6,I11:7,I12:9,I13:5,N01:4,N02:4,N03:4,N04:5,L01:4,L02:4,L03:4,A00:5,A01:4,A02:5,A03:5,A05:6,A06:6,A07:7};
 const KEYS=Object.fromEntries(IDS.map(id=>[id,"biopython."+id.toLowerCase()+".v1"]));
 const SELECT_KEY=advancedLab?"biopython.advanced-selected.v1":"biopython.course-selected.v1";
+const chapterTitles = {
+  "A00": "Local scientific Python bridge",
+  "A01": "Native-image source audit",
+  "A02": "Candidate segmentation and sensitivity",
+  "A03": "Annotated validation and independent transfer",
+  "A05": "Biological replication, statistics and uncertainty",
+  "A06": "Reproducible batch-image software",
+  "A07": "Independent annotated microscopy research capstone",
+  "I01": "Open a real microscopy image",
+  "I02": "Crop and inspect image planes",
+  "I03": "Calculate useful pixel measurements",
+  "I04": "Display an interpretable microscopy image",
+  "I05": "Separate image foreground from background",
+  "I06": "Clean a mask and label candidate nuclei",
+  "I07": "Clean a scientific measurements table",
+  "I08": "Merge measurements and make a report",
+  "I09": "Measure nuclear features and protein signal",
+  "I10": "Validate tracking and segmentation",
+  "I11": "Respect biological replicates and batches",
+  "I12": "Report uncertainty without misleading plots",
+  "I13": "Build the complete image-analysis pipeline",
+  "L01": "Frame a biologically defensible prediction",
+  "L02": "Build interpretable ML baselines",
+  "L03": "Evaluate genuinely unseen biological data",
+  "N01": "Validate and transform DNA sequences",
+  "N02": "Read real FASTA and FASTQ records",
+  "N03": "Inspect read quality, trim and align",
+  "N04": "Summarize coverage and count features",
+  "P01": "Run your first scientific program",
+  "P02": "Create trustworthy sample labels",
+  "P03": "Filter recorded microscope fields",
+  "P04": "Organize experimental metadata",
+  "P05": "Make a reusable analysis function",
+  "P06": "Save and reproduce a real script"
+};
 const chapters={},states={};
+const loadingChapters = new Map();
 const fresh=()=>({goal:0,phase:"learn",drafts:{},briefIntroduced:{},hints:{},progress:{},reflections:{},capstoneFirstPassAt:null});
 function loadState(id){
  const next=fresh();
@@ -152,6 +188,7 @@ function render(){
    evidence.status==="practice_passed"?"Prove practice checks passed":"Last attempt: "+evidence.status):
    "One goal at a time · no automatic mastery";
  const hasDraft=Object.prototype.hasOwnProperty.call(state.drafts,key());
+  if(!hasDraft)state.briefIntroduced[key()]=true;
   let value=hasDraft?state.drafts[key()]:t.starter_code;
   if(hasDraft&&!state.briefIntroduced[key()]){
     // One-time, non-destructive migration for code saved before editor briefs.
@@ -329,7 +366,6 @@ function syncActivity(){
  const navigation=el("p01-navigation");
  if(navigation)navigation.hidden=!visible;
  const realLink=el("bps-real-data-project");if(realLink)realLink.hidden=activeId!=="I13"||!visible;
- const researchEntry=el("bps-advanced-entry");if(researchEntry)researchEntry.hidden=true;
  const advancedDocs=el("bps-advanced-docs");if(advancedDocs)advancedDocs.hidden=!A_IDS.includes(activeId)||!visible;
  const returnLink=el("bps-standard-return");if(returnLink)returnLink.hidden=!advancedLab||!visible;
  el("run-button").disabled=!visible||busy;
@@ -379,9 +415,9 @@ function exportPython(){
 function populateChapterOptions(selector){
  selector.replaceChildren();
  const add=(parent,id)=>{
-  if(!chapters[id])return;
+  if(!chapterTitles[id])return;
   const opt=document.createElement("option");opt.value=id;
-  opt.textContent=id+" · "+chapters[id].title;parent.append(opt);
+  opt.textContent=id+" · "+chapterTitles[id];parent.append(opt);
  };
  if(selectedStage()==="Advanced"){
   for(const [label,ids] of [
@@ -407,13 +443,39 @@ function refreshGoalOptions(selector=el("p01-goal-select")){
   selector.append(o);
  });
 }
-function switchChapter(next){
- if(!chapters[next]||next===activeId||busy)return;
+let navigationVersion = 0;
+async function switchChapter(next){
+ const version = ++navigationVersion;
+ if (!KEYS[next] || next === activeId || busy) {
+  bridge()?.selectStage?.(stageOf(activeId));
+  refreshChapterOptions();
+  syncActivity();
+  render();
+  document.body.removeAttribute("data-course-startup");
+  return;
+ }
  remember();
+ document.body.setAttribute("data-course-startup", "");
+ el("course-startup-message").textContent = "Loading " + next + "…";
+ try {
+  await loadChapter(next);
+ } catch {
+  if (version !== navigationVersion) return;
+  bridge()?.selectStage?.(stageOf(activeId));
+  refreshChapterOptions();
+  syncActivity();
+  render();
+  document.body.removeAttribute("data-course-startup");
+  window.alert("Couldn’t load " + next + ". Select the chapter to try again.");
+  return;
+ }
+ if (version !== navigationVersion) return;
+ document.body.removeAttribute("data-course-startup");
  activeId=next;chapter=chapters[next];state=states[next];
  rememberLast(next);
  state.goal=Math.max(0,Math.min(state.goal,goals().length-1));
  refreshGoalOptions();refreshChapterOptions();
+ syncActivity();
  bridge()?.selectPhase?.(state.phase);
  bridge()?.expandLesson?.(!newerChapter()||state.phase==="learn");
  if(isImaging(activeId))bridge()?.ensureExampleImage?.();
@@ -421,7 +483,6 @@ function switchChapter(next){
  const projectLink=el("bps-real-data-project");if(projectLink)projectLink.hidden=activeId!=="I13";
  const advancedDocs=el("bps-advanced-docs");
  if(advancedDocs){advancedDocs.hidden=!A_IDS.includes(activeId);advancedDocs.href="./projects/advanced/"+activeId.toLowerCase()+"/README.md";}
- const researchEntry=el("bps-advanced-entry");if(researchEntry)researchEntry.hidden=true;
 }
 function mount(){
  const nav=document.querySelector(".sidebar-section");nav.querySelector(".quiet-text")?.remove();
@@ -429,7 +490,7 @@ function mount(){
  const chapterSelect=document.createElement("select");chapterSelect.id="bps-chapter-select";chapterSelect.setAttribute("aria-label","Choose course chapter");
  chapterSelect.addEventListener("change",()=>switchChapter(chapterSelect.value));
  const label=document.createElement("label");label.id="p01-goal-label";label.htmlFor="p01-goal-select";label.textContent="Task";label.className="p01-label";
- const select=document.createElement("select");select.id="p01-goal-select";select.setAttribute("aria-label","P01 mini-goal");
+ const select=document.createElement("select");select.id="p01-goal-select";select.setAttribute("aria-label","Choose a task");
  refreshGoalOptions(select);
  select.addEventListener("change",()=>chooseGoal(Number(select.value)));
  const evidence=document.createElement("p");evidence.id="p01-evidence";evidence.className="p01-quiet";
@@ -452,12 +513,6 @@ function mount(){
  projectLink.textContent="I13 · Real-image project";
  projectLink.hidden=activeId!=="I13";
  pane.append(projectLink);
- // Optional opt-in entry: no new sidebar stage or editor clutter in standard mode.
- const advancedEntry=document.createElement("a");
- advancedEntry.id="bps-advanced-entry";advancedEntry.href="./?lab=advanced";
- advancedEntry.textContent="Advanced research lab";
- advancedEntry.title="Open optional applied research projects in the same Python IDE";
- advancedEntry.hidden=true; // Fifth topic replaces the hidden legacy research link.
  const advancedDocs=document.createElement("a");advancedDocs.id="bps-advanced-docs";
  advancedDocs.href="./projects/advanced/"+activeId.toLowerCase()+"/README.md";advancedDocs.target="_blank";
  advancedDocs.rel="noopener noreferrer";advancedDocs.textContent="Advanced project · local data guide";
@@ -465,7 +520,7 @@ function mount(){
  const standardReturn=document.createElement("a");standardReturn.id="bps-standard-return";
  standardReturn.href="./";standardReturn.textContent="Return to standard course";
  standardReturn.hidden=!advancedLab;
- pane.append(advancedEntry,advancedDocs,standardReturn);
+ pane.append(advancedDocs,standardReturn);
  const checker=document.createElement("button");checker.type="button";checker.id="p01-check";checker.className="subtle-button";checker.textContent="Check";
  const exportButton=document.createElement("button");
  exportButton.id="p01-export";exportButton.className="subtle-button";exportButton.type="button";
@@ -486,18 +541,26 @@ function mount(){
  document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();run();}});
  window.addEventListener("beforeunload",remember);
 }
+async function loadChapter(id) {
+ if (chapters[id]) return;
+ if (!loadingChapters.has(id)) {
+  const request = fetch("./content/"+id.toLowerCase()+"/lesson.json").then(async response => {
+   if (!response.ok) throw Error(id+" content HTTP "+response.status);
+   const data = await response.json();
+   if(data.schema_version!=="bps.chapter.v1"||data.chapter_id!==id||data.goals?.length!==GOAL_COUNTS[id]||!data.capstone||!data.review)
+    throw Error(id+" chapter import contract failed");
+   chapters[id]=data;
+   states[id]=loadState(id);
+  }).finally(() => loadingChapters.delete(id));
+  loadingChapters.set(id, request);
+ }
+ await loadingChapters.get(id);
+}
 async function start(){
  try{
-  for(const id of IDS){
-   const r=await fetch("./content/"+id.toLowerCase()+"/lesson.json");
-   if(!r.ok)throw Error(id+" content HTTP "+r.status);
-   const data=await r.json();
-   if(data.schema_version!=="bps.chapter.v1"||data.chapter_id!==id||data.goals?.length!==GOAL_COUNTS[id]||!data.capstone||!data.review)
-     throw Error(id+" chapter import contract failed");
-   chapters[id]=data;states[id]=loadState(id);
-  }
-  if(!chapters[activeId])activeId="P01";
+  if (!KEYS[activeId]) activeId="P01";
   if(advancedLab && !A_IDS.includes(activeId))activeId="A00";
+  await loadChapter(activeId);
    // Keep historical ?lab=advanced bookmarks working with their former layout.
    if(advancedLab)document.querySelector('[data-stage="Advanced"]').hidden=true;
   chapter=chapters[activeId];state=states[activeId];
@@ -521,5 +584,6 @@ async function start(){
   el("course-startup-retry").hidden=false;
  }
 }
-start();
+if (document.readyState === "complete") start();
+else document.addEventListener("DOMContentLoaded", start, {once:true});
 })();

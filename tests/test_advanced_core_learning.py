@@ -117,9 +117,9 @@ def test_optional_navigation_and_progress_namespaces_with_legacy_preserved():
     assert 'A00:5,A01:4,A02:5,A03:5,A05:6,A06:6,A07:7' in src
     assert 'advancedLab?"A00":"P01"' in src
     assert '"biopython.advanced-selected.v1":"biopython.course-selected.v1"' in src
-    assert 'if(!chapters[activeId])activeId="P01"' in src
+    assert 'if (!KEYS[activeId]) activeId="P01"' in src
     assert 'if(advancedLab && !A_IDS.includes(activeId))activeId="A00"' in src
-    assert "Advanced research lab" in src
+    assert 'data-stage="Advanced"' in (ROOT/"index.html").read_text()
     assert "biopython."+"" in src
 
 

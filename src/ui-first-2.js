@@ -43,10 +43,12 @@
     try { localStorage.setItem(KEY, JSON.stringify({view, mobilePane, skin, skinChosen, sound})); }
     catch { /* Users can still navigate without persistence. */ }
   };
+  let refreshPending = false;
   function refreshEditor() {
+    if (refreshPending) return;
+    refreshPending = true;
     requestAnimationFrame(() => {
-      const cm = document.querySelector(".CodeMirror")?.CodeMirror;
-      if (cm) cm.refresh();
+      refreshPending = false;
       window.dispatchEvent(new Event("resize"));
     });
   }
@@ -452,6 +454,17 @@
     help.open = true;
     help.querySelector("summary").focus();
     help.scrollIntoView({block: "center"});
+  });
+
+  const displayOptions = $("display-options");
+  document.addEventListener("pointerdown", event => {
+    if (displayOptions.open && !displayOptions.contains(event.target)) displayOptions.open = false;
+  });
+  displayOptions.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      displayOptions.open = false;
+      displayOptions.querySelector("summary").focus();
+    }
   });
 
   const viewport = window.visualViewport;

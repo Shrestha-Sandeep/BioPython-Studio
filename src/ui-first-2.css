@@ -368,3 +368,12 @@ body.course-arcade-active:not(.arcade-has-output)[data-mobile-pane="code"]:has(#
   .course-arcade-active #top-section { display: none; }
   .course-arcade-active #course-arcade-action { flex: 1; }
 }
+
+#display-options { position: relative; }
+#display-options summary { cursor: pointer; color: var(--text); padding: 7px; }
+.display-options-panel {
+  position: absolute; right: 0; top: 100%; padding: 12px;
+  min-width: 10rem; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 8px; display: grid; gap: 8px;
+}
+.display-options-panel :is(button,select) { min-height: 44px; }

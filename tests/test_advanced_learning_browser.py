@@ -66,16 +66,19 @@ def main():
                 page.goto(BASE,wait_until="domcontentloaded")
                 page.locator("#bps-chapter-select").wait_for(timeout=30000)
                 page.locator('[data-stage="Microscopy"]').click()
-                assert page.locator("#bps-chapter-select option").count()==13
+                page.wait_for_function("document.querySelectorAll('#bps-chapter-select option').length === 13")
                 page.locator("#bps-chapter-select").select_option("I13")
-                assert page.locator("#bps-advanced-entry").get_attribute("href")=="./?lab=advanced"
+                assert page.locator("#bps-advanced-entry").count() == 0
                 # Advanced is now a directly accessible fifth topic, not a hidden link in I13.
                 assert page.locator('[data-stage="Advanced"]').count()==1
-                assert page.locator("#bps-advanced-entry").get_attribute("hidden") is not None
                 # Preserve the current course selection while opening a legacy advanced
                 # navigation never clobbers the standard selection key.
+                page.wait_for_function("localStorage.getItem('biopython.course-selected.v1') === 'I13'")
                 original=page.evaluate("localStorage.getItem('biopython.course-selected.v1')")
                 assert original=="I13"
+                page.locator("#display-options summary").click()
+                page.locator("#exercise-skin").select_option("studio")
+                page.locator("#display-options summary").click()
 
                 page.goto(BASE+"?lab=advanced",wait_until="domcontentloaded")
                 page.locator("#bps-chapter-select").wait_for(timeout=30000)
@@ -159,7 +162,7 @@ def main():
                 page.goto(BASE,wait_until="domcontentloaded")
                 page.locator("#bps-chapter-select").wait_for(timeout=30000)
                 page.locator('[data-stage="Microscopy"]').click()
-                assert page.locator("#bps-chapter-select option").count()==13
+                page.wait_for_function("document.querySelectorAll('#bps-chapter-select option').length === 13")
                 assert page.locator("#bps-chapter-select").input_value()=="I13"
                 assert page.evaluate("localStorage.getItem('biopython.course-selected.v1')")==original
                 browser.close()

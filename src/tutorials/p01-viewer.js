@@ -2,12 +2,39 @@
    learner progress stay untouched. Narration uses the browser's installed voices. */
 "use strict";
 (() => {
-  const tutorials=[...(window.BioPythonFoundationTutorials||window.BioPythonP01Tutorials||[]),...(window.BioPythonImagingTutorials||[]),...(window.BioPythonSequenceTutorials||[]),...(window.BioPythonMLTutorials||[]),...(window.BioPythonAdvancedTutorials||[])];
-  if(!Array.isArray(tutorials)||!tutorials.length)return;
   const $=id=>document.getElementById(id);
-  const library=new Map(tutorials.map(t=>[t.id,t]));
-  const goalToTutorial=new Map(tutorials.flatMap(t=>t.goals.map(id=>[id,t.id])));
-  const chapterTutorials=new Map(tutorials.map(t=>[t.chapter,t]));
+  const library=new Map(), chapterTutorials=new Map();
+  function indexTutorials(){
+    const groups=[window.BioPythonP01Tutorials, window.BioPythonFoundationTutorials,
+      window.BioPythonImagingTutorials, window.BioPythonSequenceTutorials,
+      window.BioPythonMLTutorials, window.BioPythonAdvancedTutorials];
+    for(const group of groups) for(const tutorial of group || []){
+      library.set(tutorial.id,tutorial);
+      chapterTutorials.set(tutorial.chapter,tutorial);
+    }
+  }
+  indexTutorials();
+  const assets = new Map(Array.from($("chapter-tutorial-assets")?.content.querySelectorAll("script[src]") || [],
+    node => [node.getAttribute("src").split("/").pop(), node.getAttribute("src")]));
+  const requests = new Map();
+  function loadAsset(name){
+    if (!requests.has(name)) {
+      const request = new Promise((resolve,reject) => {
+        const script = document.createElement("script");
+        script.src = assets.get(name);
+        script.onload = resolve;
+        script.onerror = () => { script.remove(); reject(new Error(name)); };
+        document.head.append(script);
+      }).catch(error => { requests.delete(name); throw error; });
+      requests.set(name,request);
+    }
+    return requests.get(name);
+  }
+  const illustrations = {
+    P:["learning-illustrations.js","microscopy-storyboard.js"],
+    I:["imaging-illustrations.js"], N:["sequence-illustrations.js"],
+    L:["ml-illustrations.js"], A:["advanced-illustrations.js"]
+  };
   const state={tutorial:null,step:0,playing:false,paused:false,awaitingPrediction:false,token:0,voices:[],preferredVoice:"",param:null};
   const hasSpeech=typeof window.speechSynthesis!=="undefined"&&typeof window.SpeechSynthesisUtterance!=="undefined";
   const guidedEntry=$("guided-example-trigger");
@@ -284,26 +311,55 @@
     voiceSelect.value=preferred?.voiceURI||"";
     state.preferredVoice=voiceSelect.value;
   }
-  function sync(event){
+  const loadedChapters = new Set();
+  let latestLesson;
+  async function sync(event){
     const d=event?.detail||{};
+    latestLesson=d;
+    const filename=d.chapterId?.toLowerCase()+"-data.js";
+    if(assets.has(filename) && !loadedChapters.has(d.chapterId)){
+      entry.hidden=true;
+      if(guidedEntry)guidedEntry.hidden=true;
+      if(arcadeEntry)arcadeEntry.hidden=true;
+      if(dialog.open)closeTutorial();
+      try{
+        await Promise.all([filename,...new Set([...illustrations.P,...illustrations[d.chapterId[0]]])].map(loadAsset));
+        loadedChapters.add(d.chapterId);
+        indexTutorials();
+      }catch{
+        if(latestLesson===d){
+          entry.hidden=false;
+          entry.textContent="Retry chapter example";
+          entry.dataset.tutorial="";
+          if(arcadeEntry){arcadeEntry.hidden=false;arcadeEntry.dataset.tutorial="";}
+          if(guidedEntry)guidedEntry.hidden=false;
+        }
+        return;
+      }
+      if(latestLesson!==d)return;
+    }
     const chapter=chapterTutorials.get(d.chapterId);
     const goalId=chapter&&Number.isInteger(d.goalIndex)?chapter.goals[d.goalIndex]:null;
-    const id=d.phase==="learn"&&goalId?goalToTutorial.get(goalId):null;
+    const id=d.phase==="learn"&&goalId?chapter.id:null;
     entry.hidden=!id;
     entry.dataset.tutorial=id||"";
     if(guidedEntry)guidedEntry.hidden=!id;
     if(arcadeEntry){
-      arcadeEntry.dataset.tutorial=(goalId && goalToTutorial.get(goalId)) || "";
+      arcadeEntry.dataset.tutorial=(goalId && chapter.id) || "";
       arcadeEntry.hidden=!arcadeEntry.dataset.tutorial;
     }
     if(id)entry.textContent="▶ Chapter example";
     if(dialog.open&&(!id||id!==state.tutorial?.id))closeTutorial();
   }
-  entry.addEventListener("click",()=>openTutorial(entry.dataset.tutorial,entry));
-  guidedEntry?.addEventListener("click",()=>openTutorial(entry.dataset.tutorial,guidedEntry));
+  function showExample(trigger,id){
+    if(id)openTutorial(id,trigger);
+    else if(latestLesson)sync({detail:latestLesson});
+  }
+  entry.addEventListener("click",()=>showExample(entry,entry.dataset.tutorial));
+  guidedEntry?.addEventListener("click",()=>showExample(guidedEntry,entry.dataset.tutorial));
   arcadeEntry?.addEventListener("click",()=>{
     window.BioPythonArcadeCourse?.markHelp();
-    openTutorial(arcadeEntry.dataset.tutorial,arcadeEntry);
+    showExample(arcadeEntry,arcadeEntry.dataset.tutorial);
   });
   $("bps-example-close").addEventListener("click",closeTutorial);
   dialog.addEventListener("close",()=>{stopSpeech();state.tutorial=null;});
@@ -333,5 +389,5 @@
   if(hasSpeech){loadVoices();window.speechSynthesis.addEventListener?.("voiceschanged",loadVoices);}
   else loadVoices();
   document.addEventListener("bps:lesson-change",sync);
-  window.BioPythonExamples=Object.freeze({open:openTutorial,list:()=>tutorials.map(t=>({id:t.id,goals:[...t.goals]}))});
+  window.BioPythonExamples=Object.freeze({open:openTutorial,list:()=>Array.from(library.values()).map(t=>({id:t.id,goals:[...t.goals]}))});
 })();
