@@ -7,12 +7,20 @@
  let saved={};
  try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{}
  let active=false, current=null, session=null, goalKey="", inTransition=false, busy=false, result=null, editor=null;
- const stages=["intro","concept","predict","reveal","practice","transfer","result","complete"];
+ const stages=["discover","concept","practice","transfer","result","complete"];
+ const legacyStages=["intro","predict","reveal","chapterEnd","topics","paused"];
+ const paceKey="biopython.arcade-pace.v1";
+ const modes={quick:{label:"Quick",target:1,description:"One meaningful interaction"},focus:{label:"Focus",target:3,description:"Three connected interactions"},deep:{label:"Deep dive",target:Infinity,description:"Self-paced, no checkpoint"}};
+ let pace={mode:"quick",done:[]};
+ try{const p=JSON.parse(localStorage.getItem(paceKey)||"null");if(p&&modes[p.mode]&&Array.isArray(p.done))pace={mode:p.mode,done:p.done.filter(x=>typeof x==="string")};}catch{}
+ function savePace(){try{localStorage.setItem(paceKey,JSON.stringify(pace));}catch{}}
+ function recordActivity(name){const id=goalKey+":"+name;if(!pace.done.includes(id)){pace.done.push(id);savePace();}}
+ function phaseFor(step,g){return step==="transfer"?"prove":step==="practice"?(hasCheck(g,"apply")?"apply":"learn"):["discover","intro","concept","predict","reveal"].includes(step)?"learn":null;}
  const root=document.createElement("main");root.id="progressive-arcade";root.hidden=true;root.setAttribute("aria-label","BioPython Arcade");
  const node=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n;};
- const header=node("header","pa-header"),head=node("div","pa-headline"),back=node("button","","←"),brand=node("div","pa-brand","BIOPYTHON / ARCADE"),position=node("span","pa-small"),topics=node("button","","Topics"),studio=node("button","","Studio");
+ const header=node("header","pa-header"),head=node("div","pa-headline"),back=node("button","","←"),brand=node("div","pa-brand","BIOPYTHON / ARCADE"),position=node("span","pa-small"),topics=node("button","","Path"),studio=node("button","","Studio");
  back.setAttribute("aria-label","Previous step");head.append(back,brand,position,topics,studio);
- const progress=node("progress");progress.max=8;progress.setAttribute("aria-label","Interaction progress");header.append(head,progress);
+ const progress=node("progress");progress.max=6;progress.setAttribute("aria-label","Interaction progress");header.append(head,progress);
  const scroll=node("section","pa-scroll"),content=node("div","pa-content"),footer=node("footer","pa-footer");scroll.append(content);root.append(header,scroll,footer);document.body.append(root);
  const snapshot=()=>api()?.snapshot();
  function persist(){if(!goalKey||!session)return;saved[goalKey]=session;try{localStorage.setItem(key,JSON.stringify(saved));}catch{}}
@@ -22,7 +30,7 @@
  function title(kicker,text){p(kicker,"pa-kicker");const h=node("h1","",text);h.tabIndex=-1;content.append(h);}
  function next(label,fn){return button(footer,label,fn,true);}
  function transition(stage,{phase,reset=false}={}){
-  if(busy)return;result=null;session.step=stage;if(reset)session.chunk=0;persist();
+  if(busy)return;result=null;if(phase&&snapshot()?.phase!==phase)session.inlinePassed=false;session.step=stage;if(reset)session.chunk=0;persist();
   inTransition=true;try{if(phase&&snapshot()?.phase!==phase)api().selectPhase(phase);}finally{inTransition=false;}
   render(true);
  }
@@ -48,7 +56,7 @@
   const controls=node("div","pa-options");
   button(controls,"Reveal hint",()=>{api().markHelp();hint.textContent=hints[Math.min(count++,hints.length-1)]||g.why||"Review the supplied inputs and required output.";});
   button(controls,"Watch tutorial",showTutorial);
-  button(controls,"Explain concept",()=>{api().markHelp();transition("concept",{phase:"learn",reset:true});});
+  button(controls,"Explain concept",()=>{api().markHelp();hint.textContent=(g.explain?.[0]||g.why||"").replace(/\*\*/g,"");});
   d.append(controls);content.append(d);
  }
  function selectNext(skip=false){
@@ -56,31 +64,134 @@
   if(s.goalIndex+1<s.goalCount){api().selectGoal(s.goalIndex+1);}
   else {session.step="chapterEnd";persist();render(true);}
  }
+ function renderCodeAction(){
+  const s=snapshot();if(!s?.goal||!["practice","transfer"].includes(session.step))return;
+  footer.querySelector(".pa-primary")?.remove();
+  const g=s.goal,phase=s.phase;
+  const primary=next(busy?"Running Python…":session.inlinePassed?(phase==="apply"&&hasCheck(g,"prove")?"Try fresh data":"Next skill"):hasCheck(g,phase)?"Run & check":"Run Python",()=>{
+   if(session.inlinePassed){session.inlinePassed=false;persist();if(phase==="apply"&&hasCheck(g,"prove"))transition("transfer",{phase:"prove"});else transition("complete");}
+   else execute(hasCheck(g,phase),false);
+  });
+  footer.prepend(primary);
+ }
  function resultView(){
   if(!result)return;
   feedback(result.message,!result.ok);
   if(result.output){const details=node("details");details.append(node("summary","","Run details"),node("pre","",result.output));content.append(details);}
   for(const src of result.figures||[]){if(typeof src==="string"&&src.startsWith("data:image/png;base64,")){const img=node("img","pa-image");img.src=src;img.alt="Scientific figure produced by Python";content.append(img);}}
  }
+ function showCheckpoint(parent){
+  const limit=modes[pace.mode].target;
+  if(!Number.isFinite(limit)||pace.done.length<limit)return;
+  const panel=node("div","pa-checkpoint");panel.append(node("p","","Natural stopping point"),node("p","pa-small",pace.done.length+" meaningful interaction"+(pace.done.length===1?"":"s")+" in this session. Your place is saved."));
+  const actions=node("div","pa-options");
+  button(actions,"Pause here",()=>{session.returnStep=session.step;session.step="paused";persist();render(true);});
+  button(actions,"Keep going",()=>{pace.done=[];savePace();panel.remove();});
+  panel.append(actions);parent.append(panel);
+ }
+ function showDiscovery(g,s){
+  const a=window.BioPythonDiscovery?.catalog[g.id];
+  title(s.chapterId+" · "+g.title,a?.prompt||g.worked_example?.predict||"What do you expect?");
+  const context=node("p","pa-small",g.why||"");content.append(context);
+  const reveal=node("div","pa-reveal");let revealed=false;
+  const actions=node("div","pa-options");
+  function finish(){
+    session.discovered=true;persist();recordActivity("discover");render(false);
+    requestAnimationFrame(()=>content.querySelector(".pa-reveal")?.scrollIntoView({block:"nearest",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}));
+  }
+  if(a?.kind==="choice"){
+    pre(a.stimulus);
+    const group=node("div","pa-choice-group");group.setAttribute("role","group");group.setAttribute("aria-label","Choose an answer");
+    a.choices.forEach((label,i)=>{
+      const b=button(group,label,()=>{session.choice=i;finish();});
+      b.className="pa-choice";b.setAttribute("aria-pressed",String(session.choice===i));
+      if(session.discovered&&session.choice===i)b.dataset.selected=window.BioPythonDiscovery.evaluateChoice(a,i)?.correct?"correct":"retry";
+    });content.append(group);
+    if(session.discovered&&Number.isInteger(session.choice)){
+      const answer=window.BioPythonDiscovery.evaluateChoice(a,session.choice);
+      if(answer){const f=node("p","pa-feedback",answer.message);f.setAttribute("role","status");if(!answer.correct)f.dataset.error="";reveal.append(f);}
+      revealed=true;
+    }
+  }else if(a?.kind==="threshold"){
+    const lib=window.BioPythonDiscovery;
+    const plot=node("div","pa-threshold-grid");
+    const makePlot=(label,binary)=>{
+      const col=node("div","pa-pixel-col");col.append(node("p","pa-small",label));
+      const grid=node("div","pa-pixels");grid.style.gridTemplateColumns="repeat("+lib.pixels[0].length+",1fr)";grid.setAttribute("role","img");grid.setAttribute("aria-label",label+" synthetic 6 by 8 pixel grid");
+      const cells=lib.pixels.flat().map(v=>{const cell=node("span");if(!binary)cell.style.background="rgb("+v+","+v+","+v+")";grid.append(cell);return cell;});
+      col.append(grid);plot.append(col);return {grid,cells};
+    };
+    makePlot("Synthetic signal",false);const binary=makePlot("Threshold mask",true);content.append(plot);
+    const sliderLabel=node("label","pa-slider-label","Threshold");const output=node("output","","");sliderLabel.append(output);
+    const slider=node("input","pa-slider");slider.type="range";slider.min=0;slider.max=255;slider.step=1;slider.value=String(Number.isFinite(session.threshold)?session.threshold:100);slider.setAttribute("aria-label","Intensity threshold");
+    const summary=node("p","pa-feedback");summary.setAttribute("role","status");content.append(sliderLabel,slider,summary);
+    function paint(){const t=Number(slider.value),stats=lib.maskStats(t);output.textContent=String(t);
+      stats.mask.flat().forEach((on,i)=>{binary.cells[i].style.background=on?"#67e2b2":"#070e14";});
+      binary.grid.setAttribute("aria-label","Threshold mask: "+stats.area+" foreground pixels, "+stats.regions+" four-connected regions");
+      summary.textContent=stats.area+" / 48 foreground pixels · "+stats.regions+" regions (4-neighbor). "+lib.thresholdFeedback(t);
+    }
+    slider.addEventListener("input",()=>{session.threshold=Number(slider.value);persist();paint();});paint();
+    content.append(node("p","pa-small","Illustrative synthetic pixels. No claim about true biological objects."));
+    if(session.discovered)revealed=true;
+    else next("Explain what changed",finish);
+  }else{
+    pre(g.worked_example?.code);
+    if(!session.discovered){
+      const input=node("textarea","pa-prediction");input.rows=2;input.placeholder="Optional: jot down a prediction";input.setAttribute("aria-label","Optional prediction");input.value=session.prediction||"";input.addEventListener("input",()=>{session.prediction=input.value;persist();});content.append(input);
+      next("Reveal explanation",finish);
+    }else{
+      if(session.prediction)reveal.append(node("p","pa-small","Your prediction: "+session.prediction));
+      reveal.append(node("p","pa-feedback",g.prediction_answer||g.walkthrough?.[0]||g.why));revealed=true;
+    }
+  }
+  if(revealed){
+    reveal.append(node("p","pa-kicker","THE IDEA"));
+    const explanation=(g.explain?.[0]||g.why||"").replace(/\*\*/g,"");reveal.append(node("p","",explanation));
+    if(a?.code)reveal.append(node("pre","",a.code));
+    if(session.discoveryDetails){
+      for(const line of (g.explain||[]).slice(1))reveal.append(node("p","",line.replace(/\*\*/g,"")));
+      if(g.scientific_boundary)reveal.append(node("p","pa-small",g.scientific_boundary));
+      button(reveal,"Watch narrated tutorial",showTutorial);
+    }else button(reveal,"Explain more",()=>{session.discoveryDetails=true;persist();render(false);});
+    content.append(reveal);
+    showCheckpoint(content);
+    if(a?.kind==="choice"&&session.choice!==a.correct&&hasCheck(g,"apply")){
+      next("Guided practice",()=>startPractice(false));
+    }else next("Try it on new data",()=>startPractice(true));
+    if(!hasCheck(g,"apply")&&!hasCheck(g,"prove"))footer.querySelector(".pa-primary").textContent="Explore with Python";
+  }else if(a?.kind==="choice"){
+    const primary=next("Choose an answer",()=>{});primary.disabled=true;
+  }
+  if(hasCheck(g,"prove")||hasCheck(g,"apply"))button(actions,"I know this — test me",()=>startPractice(true));
+  button(actions,"Skip for now",()=>selectNext(true));
+  content.append(actions);
+ }
  function render(focus=false){
   if(!active||!session)return;const s=snapshot();if(!s?.goal)return;
   const g=s.goal,step=session.step,explain=g.explain?.length?g.explain:[g.why||g.title];
   content.replaceChildren();footer.replaceChildren();editor=null;
-  content.className="pa-content"+(["practice","transfer","topics","result"].includes(step)?" pa-work":"");
-  back.disabled=busy||step==="intro";topics.disabled=busy;studio.disabled=busy;
+  content.className="pa-content"+(["discover","practice","transfer","topics","result"].includes(step)?" pa-work":"");
+  back.disabled=busy||step==="discover"||step==="intro";topics.disabled=busy;studio.disabled=busy;
   position.textContent=(s.goalIndex+1)+" / "+s.goalCount;
   progress.value=Math.max(1,stages.indexOf(step)+1);
-  if(step==="intro"){
+  if(step==="discover"){
+   showDiscovery(g,s);
+  }else if(step==="paused"){
+   title("SAVED · "+modes[pace.mode].label.toUpperCase(),"Resume whenever you want");
+   p("Your exact interaction and Python draft are saved on this browser.");
+   next("Resume",()=>{const target=session.returnStep||"discover";pace.done=[];savePace();transition(target,{phase:phaseFor(target,g)});});
+   button(content,"Choose another topic",openTopics);
+  }else if(step==="intro"){
    title(s.chapterId+" · "+s.chapterTitle,g.title);p(g.why);
    p("Already know this? Demonstrate it directly, without repeating the explanation.","pa-small");
-   next("Start learning",()=>transition("concept",{phase:"learn",reset:true}));
+   next("Start learning",()=>transition("discover",{phase:"learn",reset:true}));
    if(hasCheck(g,"prove")||hasCheck(g,"apply"))button(content,"I know this — test me",()=>startPractice(true));
    button(content,"Skip for now",()=>selectNext(true));
   }else if(step==="concept"){
    const i=Math.min(session.chunk||0,explain.length-1);
    title("UNDERSTAND · "+(i+1)+" / "+explain.length,g.title);p(explain[i]);
    if(i===0&&g.worked_example?.code)button(content,"Watch narrated example",showTutorial);
-   next(i+1<explain.length?"Continue":"Try a prediction",()=>{if(i+1<explain.length){session.chunk=i+1;persist();render(true);}else transition("predict",{phase:"learn"});});
+   next(i+1<explain.length?"Continue":"Try a prediction",()=>{if(i+1<explain.length){session.chunk=i+1;persist();render(true);}else transition("discover",{phase:"learn"});});
    button(footer,"Test me",()=>startPractice(true));
   }else if(step==="predict"){
    title("PREDICT","What do you expect?");
@@ -110,7 +221,7 @@
    const inputs=Object.entries(t?.preview_inputs||{});
    if(inputs.length){
     const d=node("details"),summary=node("summary","","Supplied inputs");d.append(summary);
-    const inputText=inputs.map(([name,value])=>name+" = "+JSON.stringify(value)).join("\n");
+    const inputText=current?.phase===phase&&current.inputs?current.inputs:inputs.map(([name,value])=>name+" = "+JSON.stringify(value)).join("\n");
     d.append(node("pre","",inputText));d.open=inputText.length<500;content.append(d);
     if(inputs.some(([name,value])=>name==="image_path"&&value==="/home/pyodide/witz_published_figure.png")){
      const img=node("img","pa-image");img.src="./assets/witz/fluorescence-single.png";img.alt="Published Witz/Human Protein Atlas fluorescence teaching figure";img.onerror=()=>{img.replaceWith(node("p","pa-small","Source image unavailable. No synthetic substitute."));};content.append(img);p("Published display figure, not calibrated raw fluorescence.","pa-small");
@@ -118,13 +229,14 @@
    }
    editor=node("textarea");editor.rows=5;editor.spellcheck=false;editor.autocapitalize="off";editor.setAttribute("autocomplete","off");editor.setAttribute("aria-label","Your Python code");
    editor.value=window.BioPythonStudioBridge?.readCode()||t?.starter_code||"";
-   editor.disabled=busy;editor.addEventListener("input",()=>{api().writeDraft(editor.value);result=null;});
+   editor.disabled=busy;editor.addEventListener("input",()=>{api().writeDraft(editor.value);result=null;session.inlinePassed=false;persist();content.querySelector(".pa-inline-result")?.remove();renderCodeAction();});
    editor.addEventListener("keydown",e=>{if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();editor.setRangeText("    ",editor.selectionStart,editor.selectionEnd,"end");api().writeDraft(editor.value);}});
-   content.append(editor);support(g,s);
-   if(result)resultView();
-   if(s.stage==="Microscopy"||/^I|^A/.test(s.chapterId))button(content,"Open images in Studio",()=>openStudio(true));
-   next(busy?"Running Python…":hasCheck(g,phase)?"Run & check":"Run Python",()=>execute(hasCheck(g,phase),false));
-   button(footer,"Help",()=>{const d=content.querySelector("details:last-of-type");if(d){d.open=true;d.scrollIntoView({block:"nearest"});}});
+   content.append(editor);
+   const keys=node("div","pa-codekeys");for(const token of ["    ","(",")","[","]","=",":","_"]){const b=button(keys,token==="    "?"Indent":token,()=>{editor.setRangeText(token,editor.selectionStart,editor.selectionEnd,"end");api().writeDraft(editor.value);result=null;session.inlinePassed=false;persist();editor.focus({preventScroll:true});renderCodeAction();});b.addEventListener("pointerdown",e=>e.preventDefault());}content.append(keys);support(g,s);
+   if(result||session.inlinePassed){const holder=node("div","pa-inline-result");const f=node("p","pa-feedback",result?.message||(session.outcome==="assisted"?"Practiced with help.":"Practice check recorded."));f.setAttribute("role","status");if(result&&!result.ok)f.dataset.error="";holder.append(f);if(result?.output){const detail=node("details");detail.append(node("summary","","Run details"),node("pre","",result.output));holder.append(detail);}for(const src of result?.figures||[]){if(typeof src==="string"&&src.startsWith("data:image/png;base64,")){const img=node("img","pa-image");img.src=src;img.alt="Scientific figure produced by Python";holder.append(img);}}content.append(holder);if(session.inlinePassed)showCheckpoint(holder);}
+   if(/^I|^A/.test(s.chapterId))button(content,"Open images in Studio",()=>openStudio(true));
+   renderCodeAction();
+   button(footer,"Help",()=>{const d=[...content.querySelectorAll("details")].find(x=>x.querySelector("summary")?.textContent==="Help and example");if(d){d.open=true;d.scrollIntoView({block:"nearest"});}});
   }else if(step==="result"){
    title("RESULT",session.outcome==="assisted"?"Practiced with help":session.outcome==="passed"?"Practice checks passed":"Example executed");
    p(session.outcome==="passed"?"Your code passed the supplied changed-input checks. This is practice evidence, not certified mastery.":session.outcome==="assisted"?"Your solution worked with assistance. Revisit this skill on fresh data later.":"You ran the example. This does not yet demonstrate independent mastery.");
@@ -147,19 +259,24 @@
    next("Choose next chapter",()=>openTopics());
    button(content,"Review a skill",()=>openTopics());
   }else if(step==="topics"){
-   title("YOUR LEARNING PATH","Choose a topic");
+   title("YOUR LEARNING PATH","Choose your pace");
+   const paceOptions=node("div","pa-mode-options");for(const [id,m] of Object.entries(modes)){const b=button(paceOptions,m.label+" · "+m.description,()=>{pace={mode:id,done:[]};savePace();render(false);});b.setAttribute("aria-pressed",String(pace.mode===id));}content.append(paceOptions);
+   p("No timer. Switch whenever you want. Progress is shared across modes.","pa-small");p("Choose a chapter","pa-kicker");
    const chapterSelect=node("select");chapterSelect.setAttribute("aria-label","Chapter");
    for(const c of api().chapters()){const option=node("option","",c.id+" · "+c.title);option.value=c.id;chapterSelect.append(option);}chapterSelect.value=s.chapterId;content.append(chapterSelect);
    const goalSelect=node("select");goalSelect.setAttribute("aria-label","Skill");
    for(const [i,g2] of s.goals.entries()){const status=s.records[g2.id+":prove"]?.status||s.records[g2.id+":apply"]?.status;const o=node("option","",(i+1)+". "+g2.title+(status?" · "+status.replaceAll("_"," "):""));o.value=String(i);goalSelect.append(o);}goalSelect.value=String(s.goalIndex);content.append(goalSelect);
    chapterSelect.onchange=()=>{goalSelect.hidden=chapterSelect.value!==s.chapterId;};
-   next("Open",async()=>{if(chapterSelect.value!==s.chapterId){busy=true;render();try{await api().selectChapter(chapterSelect.value);}finally{busy=false;session.step=session.step==="topics"?"intro":session.step;persist();render(true);}}else{session.step="intro";persist();api().selectGoal(Number(goalSelect.value));render(true);}});
-   if(current?.reviewIndex>=0)button(content,"Review a skipped or assisted skill",()=>{session.step="intro";persist();api().selectGoal(current.reviewIndex);startPractice(true);});
+   next("Open",async()=>{const chosenChapter=chapterSelect.value,chosenGoal=Number(goalSelect.value);if(chosenChapter!==s.chapterId){busy=true;render();try{await api().selectChapter(chosenChapter);}finally{busy=false;if(snapshot()?.chapterId===chosenChapter&&session.step==="topics")session.step="discover";persist();render(true);}}else{session.step=session.returnStep||"discover";persist();if(chosenGoal!==s.goalIndex)api().selectGoal(chosenGoal);else transition(session.step,{phase:phaseFor(session.step,s.goal)});}});
+   const due=s.goals.map((goal,i)=>{const a=s.records[goal.id+":apply"],v=s.records[goal.id+":prove"];const r=v||a;const age=r?.last_attempt?Date.now()-Date.parse(r.last_attempt):Infinity;const weak=r&&["skipped","guided","needs_review"].includes(r.status);const passed=r&&String(r.status).endsWith("passed");return {i,title:goal.title,due:weak||passed&&age>=(v?7:3)*86400000,weak};}).filter(x=>x.due).sort((a,b)=>Number(b.weak)-Number(a.weak)||a.i-b.i);
+   if(due.length){p("Suggested review","pa-kicker");button(content,due[0].title,()=>{session.step=session.returnStep||"discover";persist();if(due[0].i!==s.goalIndex)api().selectGoal(due[0].i);startPractice(true);});p(due.length+" skill"+(due.length===1?"":"s")+" suggested in this chapter based on practice evidence, not a mastery score.","pa-small");}
+   button(content,"Return to learning",()=>{const target=session.returnStep||"discover";transition(target,{phase:phaseFor(target,g)});});
   }
   if(focus){scroll.scrollTop=0;content.querySelector("h1")?.focus({preventScroll:true});}
  }
  async function execute(check,example){
   if(busy)return;const snap=snapshot(),keyAtStart=goalKey;
+  const priorDraft=example?window.BioPythonStudioBridge?.readCode():null;
   if(example){api().writeDraft(snap.goal.worked_example?.code||snap.goal.phases.learn.starter_code);}
   else if(editor){api().writeDraft(editor.value);}
   busy=true;result=null;render();
@@ -172,14 +289,14 @@
    if(goalKey!==keyAtStart)return;
    const passed=check?["passed","assisted"].includes(outcome):!s.outputFailed&&!/Write Python below/.test(s.output||"");
    result={ok:passed,message:check?(passed?"Code passed the changed-input practice checks.":advice||"Python could not pass the checks. Inspect the result and retry."):(passed?"Real Python execution completed.":"Python could not complete the run."),output:s.output,figures:s.figures};
-   if(passed&&!example){session.resultPhase=snap.phase;session.outcome=check?outcome:"explored";session.step="result";persist();}
+   if(passed&&!example){session.resultPhase=snap.phase;session.outcome=check?outcome:"explored";session.inlinePassed=true;recordActivity(snap.phase);persist();}
   }catch(e){result={ok:false,message:"Python could not complete the run: "+String(e.message||e)};}
-  finally{document.removeEventListener("bps:arcade-check",listener);busy=false;render(true);}
+  finally{document.removeEventListener("bps:arcade-check",listener);if(example&&typeof priorDraft==="string"&&goalKey===keyAtStart)api().writeDraft(priorDraft);busy=false;render(false);requestAnimationFrame(()=>content.querySelector(".pa-inline-result")?.scrollIntoView({block:"nearest"}));}
  }
  function openTopics(){if(busy)return;session.returnStep=session.step;session.step="topics";persist();render(true);}
  function openStudio(explore=false){if(busy)return;const sel=$("exercise-skin");sel.value="studio";sel.dispatchEvent(new Event("change"));if(explore)$("view-explore").click();}
  topics.onclick=openTopics;studio.onclick=()=>openStudio();
- back.onclick=()=>{if(busy)return;const step=session.step;if(step==="topics"){transition(session.returnStep||"intro");return;}if(step==="concept"&&session.chunk>0){session.chunk--;persist();render(true);return;}const previous={concept:"intro",predict:"concept",reveal:"predict",practice:"reveal",transfer:"intro",result:"complete",complete:"intro",chapterEnd:"complete"};const target=previous[step]||"intro";transition(target,{phase:["concept","predict","reveal","intro"].includes(target)?"learn":undefined});};
+ back.onclick=()=>{if(busy)return;const step=session.step,g=snapshot().goal;if(step==="topics"||step==="paused"){const target=session.returnStep||"discover";transition(target,{phase:phaseFor(target,g)});return;}if(step==="concept"&&session.chunk>0){session.chunk--;persist();render(true);return;}const previous={concept:"discover",predict:"discover",reveal:"discover",practice:"discover",transfer:"discover",result:"complete",complete:"discover",chapterEnd:"complete"};const target=previous[step]||"discover";transition(target,{phase:phaseFor(target,g)});};
  function resize(){const v=window.visualViewport;root.style.setProperty("--pa-height",(v?.height||window.innerHeight)+"px");root.style.setProperty("--pa-top",(v?.offsetTop||0)+"px");}
  window.visualViewport?.addEventListener("resize",resize);window.visualViewport?.addEventListener("scroll",resize);window.addEventListener("resize",resize);resize();
  window.BioPythonProgressive={update(detail,show){
@@ -187,10 +304,10 @@
   if(!active||!detail)return;current=detail;
   const s=snapshot();if(!s?.goal)return;
   const newKey=s.chapterId+":"+s.goal.id;const changed=newKey!==goalKey;
-  if(changed){goalKey=newKey;session=saved[goalKey]||{step:"intro",chunk:0};if(![...stages,"topics","chapterEnd"].includes(session.step))session={step:"intro",chunk:0};result=null;}
+  if(changed){goalKey=newKey;session=saved[goalKey]||{step:"discover",chunk:0};if(![...stages,...legacyStages].includes(session.step))session={step:"discover",chunk:0};if(["intro","predict","reveal"].includes(session.step)){session.step="discover";persist();}result=null;}
   if(inTransition)return;
   if(changed||!wasActive){
-   const desired=session.step==="transfer"?"prove":session.step==="practice"?(hasCheck(s.goal,"apply")?"apply":"learn"):["intro","concept","predict","reveal"].includes(session.step)?"learn":null;
+   const desired=phaseFor(session.step,s.goal);
    if(desired&&s.phase!==desired){inTransition=true;try{api().selectPhase(desired);}finally{inTransition=false;}}
    render(true);
   }

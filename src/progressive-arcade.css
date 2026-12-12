@@ -38,3 +38,24 @@ body.progressive-active>.topbar,body.progressive-active>#app-layout{display:none
 @keyframes pa-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){#progressive-arcade *{animation:none!important;transition:none!important}}
 @media(max-height:500px){#progressive-arcade .pa-header{padding-top:5px;padding-bottom:3px}#progressive-arcade .pa-scroll{padding:8px 16px}#progressive-arcade .pa-footer{padding:6px 12px}#progressive-arcade .pa-content{gap:9px}#progressive-arcade h1{font-size:24px}}
+
+/* Arcade 3: calm, high contrast, context-preserving progressive reveal. */
+#progressive-arcade .pa-reveal{display:flex;flex-direction:column;gap:12px;padding:15px 0 0;border-top:1px solid var(--pa-line);animation:pa-in .22s ease-out}
+#progressive-arcade .pa-choice-group,#progressive-arcade .pa-mode-options{display:grid;gap:8px}
+#progressive-arcade .pa-choice{width:100%;text-align:left}
+#progressive-arcade button[data-selected="correct"],#progressive-arcade .pa-mode-options button[aria-pressed="true"]{border-color:var(--pa-accent);background:#193a34;color:#9cf4d7}
+#progressive-arcade button[data-selected="retry"]{border-color:#c49b71;background:#322d29}
+#progressive-arcade .pa-mode-options button{text-align:left}
+#progressive-arcade .pa-checkpoint{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #34534f;border-radius:12px;background:#172a2c}
+#progressive-arcade .pa-inline-result{display:flex;flex-direction:column;gap:12px;animation:pa-in .22s ease-out}
+#progressive-arcade .pa-threshold-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#progressive-arcade .pa-pixel-col{display:grid;gap:6px;min-width:0}
+#progressive-arcade .pa-pixels{display:grid;aspect-ratio:8/6;border:1px solid var(--pa-line);overflow:hidden;border-radius:9px}
+#progressive-arcade .pa-slider-label{display:flex;justify-content:space-between;font-weight:650}
+#progressive-arcade .pa-slider-label output{color:var(--pa-accent);font-variant-numeric:tabular-nums}
+#progressive-arcade input.pa-slider{width:100%;accent-color:var(--pa-accent);height:32px}
+#progressive-arcade textarea.pa-prediction{min-height:64px}
+#progressive-arcade .pa-codekeys{display:flex;gap:5px;flex-wrap:wrap}
+#progressive-arcade .pa-codekeys button{min-width:34px;min-height:36px;padding:5px 9px;font:14px ui-monospace,monospace}
+#progressive-arcade .pa-options button{font-size:14px}
+@media(max-width:420px){#progressive-arcade .pa-headline{gap:7px}#progressive-arcade .pa-brand{font-size:10px;letter-spacing:.07em}#progressive-arcade .pa-headline button{padding:7px 9px}#progressive-arcade .pa-scroll{padding:16px}#progressive-arcade .pa-content{gap:12px}}
