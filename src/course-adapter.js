@@ -212,6 +212,8 @@ function render(){
  }));
  document.dispatchEvent(new CustomEvent("bps:lesson-change",{detail:{
   title:g.title,phase:state.phase,goalIndex:state.goal,goalCount:goals().length,chapterId:activeId,stage:stageOf(activeId),
+  labelTarget:g.id==="P01-G01" && state.phase==="apply" ? t.preview_inputs.specimen + ": " + t.preview_inputs.fields + " fields" : "",
+  editorBrief:t.starter_code.match(/^# [^\n]+ \| [^\n]+\n(?:# (?:TASK|INPUTS):[^\n]*\n)*\n?/)?.[0] || "",
   goalId:g.id,practice,edited:hasDraft && state.drafts[key()]!==t.starter_code,checkable:!!t.public_checks?.length,description:t.description,
   transfer:state.phase!=="prove" && !!g.phases.prove?.public_checks?.length,
   inputs:Object.entries(t.preview_inputs||{}).map(([name,value])=>name+" = "+pyLiteral(value)).join("\n"),
@@ -321,6 +323,18 @@ async function check(){
  const r=result.results||[];
  if(!r.length){output("No check results were returned. Try again.",true);publishArcadeCheck("runtime");return;}
  const bad=r.findIndex(x=>x.traceback||x.checks.some(y=>!y.passed));
+ if (bad < 0 && goal().id === "P01-G01" && state.phase === "apply") {
+  const missedPrint = r.some((item,index) => {
+   const {specimen,fields} = cases[index].inputs;
+   return !item.stdout.split(/\r?\n/).includes(specimen + ": " + fields + " fields");
+  });
+  if (missedPrint) {
+   const advice = "Your report contains the right label. Print report so the label appears in the output.";
+   output(advice);progress("needs_review");publishArcadeCheck("retry",advice);
+   firstExerciseResult("check",false);status("Python 3 · practice checks");
+   return;
+  }
+ }
  if(bad>=0){
   const item=r[bad],f=item.checks.find(x=>!x.passed);
   const diagnostic=(item.traceback||f?.error||"");
@@ -331,6 +345,9 @@ async function check(){
     const printed = item.stdout.trim();
     const observation = printed && printed.length <= 80 ? "Your code printed “" + printed + "”. " : "";
     assignmentHint = observation + "Store the result in " + missing[1] + ", then run again.";
+    if (goal().id === "P01-G01" && missing[1] === "report" && printed === [cases[bad].inputs.specimen, ":", cases[bad].inputs.fields].join(" ")) {
+      assignmentHint = "You printed the specimen ID and the count. Store the result in report. Put the colon directly after the ID and add the word fields.";
+    }
   }
   const advice=assignmentHint || goal()?.feedback?.[errorType] || (bad>0?goal()?.feedback?.hardcoded:null)
     || task()?.practice_feedback?.check || (errorType?"Inspect the failing line and variables in the traceback.":"Check that your result uses the supplied inputs and expected units.");

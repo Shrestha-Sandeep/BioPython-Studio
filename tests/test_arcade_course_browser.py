@@ -16,6 +16,8 @@ def check_arcade():
             page.goto(url)
             expect(page.locator("#course-arcade")).to_be_visible(timeout=20000)
             expect(page.locator("#course-arcade-action")).to_have_text("Run & check")
+            expect(page.locator("#course-arcade-title")).to_have_text("Label a specimen")
+            assert page.locator(".CodeMirror").evaluate("el => el.CodeMirror.getValue().trim()") == ""
             page.evaluate("document.querySelector('.CodeMirror').CodeMirror.focus()")
             page.evaluate("""() => {
                 Object.defineProperty(visualViewport, 'height', {
@@ -35,24 +37,30 @@ def check_arcade():
             page.locator("#bps-example-close").click()
             expect(page.locator("#bps-example-dialog")).to_be_hidden()
             editor = page.locator(".CodeMirror")
-            editor.evaluate("""el => el.CodeMirror.setValue('print("test")')""")
+            editor.evaluate("""el => el.CodeMirror.setValue('print(specimen, ":", fields)')""")
             page.locator("#course-arcade-action").click()
             expect(page.locator("#course-arcade-feedback")).to_contain_text("Store the result in report", timeout=55000)
+            editor.evaluate("""(el, code) => el.CodeMirror.setValue(code)""", 'report = f"{specimen}: {fields} fields"')
+            page.locator("#course-arcade-action").click()
+            expect(page.locator("#course-arcade-feedback")).to_contain_text("Your report contains the right label")
             editor.evaluate("""(el, code) => el.CodeMirror.setValue(code)""",
                             'report = f"{specimen}: {fields} fields"\nprint(report)')
             page.locator("#course-arcade-action").click()
-            expect(page.locator("#course-arcade-action")).to_have_text("Next", timeout=55000)
+            expect(page.locator("#course-arcade-action")).to_have_text("Next challenge →", timeout=55000)
             page.locator("#course-arcade-action").click()
-            expect(page.locator("#course-arcade-position")).to_contain_text("2 /")
+            expect(page.locator("#course-arcade-position")).to_contain_text("Challenge 2 of")
             page.locator("#nav-toggle").click()
             page.locator("#bps-chapter-select").select_option("P04")
-            expect(page.locator("#course-arcade-position")).to_contain_text("P04")
+            expect(page.locator("#course-arcade-title")).to_have_text("Map specimen IDs to metadata")
             page.evaluate("document.querySelector('.CodeMirror').CodeMirror.setValue('print(123)')")
+            canonical = page.evaluate("window.BioPythonStudioBridge.readCode()")
             for skin in ("studio", "arcade"):
                 page.locator("#display-options summary").click()
                 page.locator("#exercise-skin").select_option(skin)
                 page.locator("#display-options summary").click()
-                assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getValue()") == "print(123)"
+                assert page.evaluate("window.BioPythonStudioBridge.readCode()") == canonical
+                displayed = page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getValue()")
+                assert displayed == ("print(123)" if skin == "arcade" else canonical)
 
             page.goto(url + "exopher-arcade.html")
             page.locator("#watch").click()
