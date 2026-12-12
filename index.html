@@ -158,10 +158,12 @@
         <p id="phase-description">A concise explanation and a single task will appear when lessons are added.</p>
       </div>
       <section id="course-arcade" hidden aria-labelledby="course-arcade-title">
-        <p id="course-arcade-position"></p>
+        <div class="arcade-progress"><span class="arcade-name">Arcade</span><span id="course-arcade-position"></span></div>
+        <progress id="arcade-track" aria-label="Challenge position"></progress>
         <h2 id="course-arcade-title" tabindex="-1"></h2>
         <p id="course-arcade-task"></p>
-        <details id="course-arcade-inputs" open hidden><summary>Inputs</summary><pre id="course-arcade-input-values"></pre></details>
+        <pre id="arcade-target" aria-label="Target output" hidden></pre>
+        <details id="course-arcade-inputs" hidden><summary>Inputs</summary><pre id="course-arcade-input-values"></pre></details>
       </section>
       <section id="first-exercise" hidden aria-labelledby="first-exercise-step">
         <h2 id="first-exercise-step" tabindex="-1"></h2>
@@ -206,6 +208,7 @@
               <button class="run-button" id="run-button" type="button" disabled title="Python engine is not connected">▶ Run</button>
             </div>
           </div>
+          <span class="arcade-code-label">Your Python</span>
           <div class="code-wrapper" id="code-wrapper">
             <div class="gutter" id="line-numbers" aria-hidden="true">1</div>
             <textarea id="code-editor" aria-label="Python code editor" placeholder="# Write Python here" rows="18" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></textarea>
@@ -283,7 +286,8 @@
         </section>
       </div>
       <section id="arcade-controls" hidden aria-label="Challenge actions">
-        <p id="course-arcade-feedback" role="status" hidden></p>
+        <p id="course-arcade-feedback" role="status" tabindex="-1" hidden></p>
+        <button id="arcade-result-detail" type="button" class="subtle-button" aria-expanded="false" aria-controls="output-panel" hidden>Show run details</button>
         <div class="arcade-run-row">
           <button id="arcade-mobile-help" type="button" class="subtle-button" aria-controls="course-arcade-help">Help</button>
           <button id="course-arcade-action" class="run-button" type="button"></button>

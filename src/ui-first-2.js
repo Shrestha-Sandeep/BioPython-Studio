@@ -140,19 +140,27 @@
     const select = $("p01-goal-select");
     select.value = String(index);
     select.dispatchEvent(new Event("change", {bubbles:true}));
-    $("course-arcade-title").focus({preventScroll:true});
+    $("course-arcade-title").focus();
   }
   function renderCourseArcade() {
     const active = courseArcadeActive();
     $("course-arcade").hidden = !active;
     $("arcade-controls").hidden = !active;
     body.classList.toggle("course-arcade-active", active);
+    window.BioPythonStudioBridge?.setArcadeBrief(active ? current.editorBrief : "", active);
     if (!active) return;
+    $("arcade-result-detail").hidden = !courseOutcome || courseOutcome === "empty";
 
-    $("course-arcade-position").textContent = current.chapterId + " · " +
-      (current.goalIndex + 1) + " / " + current.goalCount;
-    $("course-arcade-title").textContent = current.title;
-    $("course-arcade-task").textContent = current.description;
+    const labelChallenge = current.goalId === "P01-G01" && current.phase === "apply";
+    $("course-arcade-position").textContent = "Challenge " + (current.goalIndex + 1) + " of " + current.goalCount;
+    $("arcade-track").max = current.goalCount;
+    $("arcade-track").value = current.goalIndex + 1;
+    $("course-arcade-title").textContent = labelChallenge ? "Label a specimen" : current.title;
+    $("course-arcade-task").textContent = labelChallenge
+      ? "Use specimen and fields to build this label. Save it in report and print it."
+      : current.description;
+    $("arcade-target").hidden = !labelChallenge;
+    $("arcade-target").textContent = current.labelTarget;
     $("course-arcade-inputs").hidden = !current.inputs;
     $("course-arcade-input-values").textContent = current.inputs;
     $("course-arcade-help-text").textContent = current.nudge;
@@ -161,7 +169,7 @@
     const passed = ["passed", "assisted"].includes(courseOutcome);
     const hasNext = current.goalIndex + 1 < current.goalCount;
     const action = $("course-arcade-action");
-    action.textContent = passed && hasNext ? "Next" :
+    action.textContent = passed && hasNext ? "Next challenge →" :
       courseOutcome === "runtime" ? "Retry run" : current.checkable ? "Run & check" : "Run";
     const busy = window.BioPythonArcadeCourse?.isBusy();
     action.disabled = !!busy;
@@ -174,6 +182,12 @@
     $("course-arcade-review").hidden = current.reviewIndex < 0;
     $("course-arcade-review").disabled = !!busy;
   }
+  $("arcade-result-detail").addEventListener("click", () => {
+    const open = body.classList.toggle("arcade-details-open");
+    $("arcade-result-detail").setAttribute("aria-expanded", String(open));
+    $("arcade-result-detail").textContent = open ? "Hide run details" : "Show run details";
+    if (open) $("output-panel").scrollIntoView({block:"nearest"});
+  });
   $("course-arcade-action").addEventListener("click", () => {
     prepareSound();
     if (["passed", "assisted"].includes(courseOutcome) && current.goalIndex + 1 < current.goalCount) {
@@ -203,6 +217,9 @@
     if (!courseArcadeActive()) return;
     const {outcome, advice} = event.detail;
     courseOutcome = outcome;
+    body.classList.remove("arcade-details-open");
+    $("arcade-result-detail").setAttribute("aria-expanded", "false");
+    $("arcade-result-detail").textContent = "Show run details";
     const feedback = $("course-arcade-feedback");
     const messages = {
       passed: "Passed · your code worked on the practice inputs.",
@@ -214,6 +231,7 @@
     feedback.textContent = messages[outcome];
     feedback.dataset.outcome = outcome;
     feedback.hidden = false;
+    feedback.focus();
     if (outcome !== "runtime" && outcome !== "empty") playFeedback(["passed","assisted"].includes(outcome));
     renderCourseArcade();
   });
@@ -279,6 +297,7 @@
     if (task !== lastTask) {
       body.classList.remove("arcade-has-output");
       courseOutcome = "";
+      $("course-arcade-inputs").open = false;
       $("course-arcade-feedback").hidden = true;
       $("course-arcade-help").open = false;
     }

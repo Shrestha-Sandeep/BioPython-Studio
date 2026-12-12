@@ -105,9 +105,20 @@
     }
   }
   function draftKey() { return stage + ":" + mode; }
-  function getCode() { return cm ? cm.getValue() : $("code-editor").value; }
+  let arcadeBrief = "";
+  let hiddenBrief = "";
+  function getCode() { return hiddenBrief + (cm ? cm.getValue() : $("code-editor").value); }
+  function setArcadeBrief(brief, active) {
+    if (cm && cm.getOption("lineNumbers") === active) cm.setOption("lineNumbers", !active);
+    if (arcadeBrief === brief) return;
+    const source = getCode();
+    arcadeBrief = brief;
+    setCode(source);
+  }
   function setCode(value) {
     restoring = true;
+    hiddenBrief = arcadeBrief && value.startsWith(arcadeBrief) ? arcadeBrief : "";
+    value = value.slice(hiddenBrief.length);
     if (cm) cm.setValue(value); else $("code-editor").value = value;
     restoring = false;
     updateCursor();
@@ -644,6 +655,7 @@
     imageObserver.observe($("comparison-image-frame"));
   }
   window.BioPythonStudioBridge = Object.freeze({
+    setArcadeBrief,
     readCode: getCode,
     writeCode: setCode,
     selectPhase: choosePhase,

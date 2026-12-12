@@ -377,3 +377,24 @@ body.course-arcade-active:not(.arcade-has-output)[data-mobile-pane="code"]:has(#
   border-radius: 8px; display: grid; gap: 8px;
 }
 .display-options-panel :is(button,select) { min-height: 44px; }
+
+.arcade-code-label { display:none; }
+.course-arcade-active .arcade-code-label { display:block; font-size:15px; margin-bottom:6px; }
+.course-arcade-active .editor { background:transparent; border:0; overflow:visible; }
+.course-arcade-active .editor .panel-toolbar:not(:has(#p01-export:not([hidden]))) { display:none; }
+.course-arcade-active .editor .file-label, .course-arcade-active .editor .gutter { display:none; }
+.course-arcade-active .code-wrapper { height:clamp(150px,22vh,260px); border:1px solid var(--line); border-radius:10px; }
+.course-arcade-active .code-wrapper:focus-within { outline:2px solid var(--green); outline-offset:2px; }
+.course-arcade-active .CodeMirror { font-size:16px; }
+.arcade-progress { display:flex; align-items:center; gap:12px; }
+.arcade-name { font:700 13px var(--mono); color:var(--green); }
+#arcade-track { display:block; border:0; border-radius:8px; overflow:hidden; width:min(14rem,100%); height:4px; background:var(--line); margin:9px 0 20px; }
+#arcade-track::-webkit-progress-bar { background:var(--line); }
+#arcade-track::-webkit-progress-value { background:var(--green); }
+#arcade-track::-moz-progress-bar { background:var(--green); }
+#arcade-target { margin:12px 0; padding:14px; background:var(--surface); border-radius:8px; color:var(--text); font:600 16px var(--mono); }
+#course-arcade-inputs summary { cursor:pointer; padding:8px 0; color:var(--muted); }
+#course-arcade-feedback:not([hidden]) { padding:12px; border-left:3px solid currentColor; background:var(--surface); }
+
+body.course-arcade-active:not(.arcade-details-open):has(#course-arcade-feedback:not([hidden])) #output-panel { display:none!important; }
+#arcade-result-detail { margin-bottom:8px; }
