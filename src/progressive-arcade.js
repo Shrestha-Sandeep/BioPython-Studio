@@ -85,7 +85,7 @@
   if(!Number.isFinite(limit)||pace.done.length<limit)return;
   const panel=node("div","pa-checkpoint");panel.append(node("p","","Natural stopping point"),node("p","pa-small",pace.done.length+" meaningful interaction"+(pace.done.length===1?"":"s")+" in this session. Your place is saved."));
   const actions=node("div","pa-options");
-  button(actions,"Pause here",()=>{session.returnStep=session.step;session.step="paused";persist();render(true);});
+  button(actions,"Pause here",()=>{session.pauseStep=session.step;session.step="paused";persist();render(true);});
   button(actions,"Keep going",()=>{pace.done=[];savePace();panel.remove();});
   panel.append(actions);parent.append(panel);
  }
@@ -173,13 +173,13 @@
   content.className="pa-content"+(["discover","practice","transfer","topics","result"].includes(step)?" pa-work":"");
   back.disabled=busy||step==="discover"||step==="intro";topics.disabled=busy;studio.disabled=busy;
   position.textContent=(s.goalIndex+1)+" / "+s.goalCount;
-  progress.value=Math.max(1,stages.indexOf(step)+1);
+  progress.value=step==="discover"&&session.discovered?2:Math.max(1,stages.indexOf(step)+1);
   if(step==="discover"){
    showDiscovery(g,s);
   }else if(step==="paused"){
    title("SAVED · "+modes[pace.mode].label.toUpperCase(),"Resume whenever you want");
    p("Your exact interaction and Python draft are saved on this browser.");
-   next("Resume",()=>{const target=session.returnStep||"discover";pace.done=[];savePace();transition(target,{phase:phaseFor(target,g)});});
+   next("Resume",()=>{const target=session.pauseStep||(["discover","practice","transfer","complete"].includes(session.returnStep)?session.returnStep:"discover");pace.done=[];savePace();transition(target,{phase:phaseFor(target,g)});});
    button(content,"Choose another topic",openTopics);
   }else if(step==="intro"){
    title(s.chapterId+" · "+s.chapterTitle,g.title);p(g.why);
@@ -228,11 +228,12 @@
     }
    }
    editor=node("textarea");editor.rows=5;editor.spellcheck=false;editor.autocapitalize="off";editor.setAttribute("autocomplete","off");editor.setAttribute("aria-label","Your Python code");
-   editor.value=window.BioPythonStudioBridge?.readCode()||t?.starter_code||"";
+   editor.value=window.BioPythonStudioBridge?.readCode()??t?.starter_code??"";
+   if(session.inlinePassed&&(session.checkedDraft!==editor.value||session.resultPhase!==phase)){session.inlinePassed=false;result=null;persist();}
    editor.disabled=busy;editor.addEventListener("input",()=>{api().writeDraft(editor.value);result=null;session.inlinePassed=false;persist();content.querySelector(".pa-inline-result")?.remove();renderCodeAction();});
    editor.addEventListener("keydown",e=>{if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();editor.setRangeText("    ",editor.selectionStart,editor.selectionEnd,"end");api().writeDraft(editor.value);}});
    content.append(editor);
-   const keys=node("div","pa-codekeys");for(const token of ["    ","(",")","[","]","=",":","_"]){const b=button(keys,token==="    "?"Indent":token,()=>{editor.setRangeText(token,editor.selectionStart,editor.selectionEnd,"end");api().writeDraft(editor.value);result=null;session.inlinePassed=false;persist();editor.focus({preventScroll:true});renderCodeAction();});b.addEventListener("pointerdown",e=>e.preventDefault());}content.append(keys);support(g,s);
+   const keys=node("div","pa-codekeys");for(const token of ["    ","(",")","[","]","=",":","_"]){const b=button(keys,token==="    "?"Indent":token,()=>{editor.setRangeText(token,editor.selectionStart,editor.selectionEnd,"end");api().writeDraft(editor.value);result=null;session.inlinePassed=false;persist();content.querySelector(".pa-inline-result")?.remove();editor.focus({preventScroll:true});renderCodeAction();});b.addEventListener("pointerdown",e=>e.preventDefault());}content.append(keys);support(g,s);
    if(result||session.inlinePassed){const holder=node("div","pa-inline-result");const f=node("p","pa-feedback",result?.message||(session.outcome==="assisted"?"Practiced with help.":"Practice check recorded."));f.setAttribute("role","status");if(result&&!result.ok)f.dataset.error="";holder.append(f);if(result?.output){const detail=node("details");detail.append(node("summary","","Run details"),node("pre","",result.output));holder.append(detail);}for(const src of result?.figures||[]){if(typeof src==="string"&&src.startsWith("data:image/png;base64,")){const img=node("img","pa-image");img.src=src;img.alt="Scientific figure produced by Python";holder.append(img);}}content.append(holder);if(session.inlinePassed)showCheckpoint(holder);}
    if(/^I|^A/.test(s.chapterId))button(content,"Open images in Studio",()=>openStudio(true));
    renderCodeAction();
@@ -289,14 +290,14 @@
    if(goalKey!==keyAtStart)return;
    const passed=check?["passed","assisted"].includes(outcome):!s.outputFailed&&!/Write Python below/.test(s.output||"");
    result={ok:passed,message:check?(passed?"Code passed the changed-input practice checks.":advice||"Python could not pass the checks. Inspect the result and retry."):(passed?"Real Python execution completed.":"Python could not complete the run."),output:s.output,figures:s.figures};
-   if(passed&&!example){session.resultPhase=snap.phase;session.outcome=check?outcome:"explored";session.inlinePassed=true;recordActivity(snap.phase);persist();}
+   if(passed&&!example){session.resultPhase=snap.phase;session.outcome=check?outcome:"explored";session.inlinePassed=true;session.checkedDraft=window.BioPythonStudioBridge?.readCode()??"";recordActivity(snap.phase);persist();}
   }catch(e){result={ok:false,message:"Python could not complete the run: "+String(e.message||e)};}
   finally{document.removeEventListener("bps:arcade-check",listener);if(example&&typeof priorDraft==="string"&&goalKey===keyAtStart)api().writeDraft(priorDraft);busy=false;render(false);requestAnimationFrame(()=>content.querySelector(".pa-inline-result")?.scrollIntoView({block:"nearest"}));}
  }
  function openTopics(){if(busy)return;session.returnStep=session.step;session.step="topics";persist();render(true);}
  function openStudio(explore=false){if(busy)return;const sel=$("exercise-skin");sel.value="studio";sel.dispatchEvent(new Event("change"));if(explore)$("view-explore").click();}
  topics.onclick=openTopics;studio.onclick=()=>openStudio();
- back.onclick=()=>{if(busy)return;const step=session.step,g=snapshot().goal;if(step==="topics"||step==="paused"){const target=session.returnStep||"discover";transition(target,{phase:phaseFor(target,g)});return;}if(step==="concept"&&session.chunk>0){session.chunk--;persist();render(true);return;}const previous={concept:"discover",predict:"discover",reveal:"discover",practice:"discover",transfer:"discover",result:"complete",complete:"discover",chapterEnd:"complete"};const target=previous[step]||"discover";transition(target,{phase:phaseFor(target,g)});};
+ back.onclick=()=>{if(busy)return;const step=session.step,g=snapshot().goal;if(step==="topics"||step==="paused"){const target=step==="paused"?(session.pauseStep||"discover"):(session.returnStep||"discover");transition(target,{phase:phaseFor(target,g)});return;}if(step==="concept"&&session.chunk>0){session.chunk--;persist();render(true);return;}const previous={concept:"discover",predict:"discover",reveal:"discover",practice:"discover",transfer:"discover",result:"complete",complete:"discover",chapterEnd:"complete"};const target=previous[step]||"discover";transition(target,{phase:phaseFor(target,g)});};
  function resize(){const v=window.visualViewport;root.style.setProperty("--pa-height",(v?.height||window.innerHeight)+"px");root.style.setProperty("--pa-top",(v?.offsetTop||0)+"px");}
  window.visualViewport?.addEventListener("resize",resize);window.visualViewport?.addEventListener("scroll",resize);window.addEventListener("resize",resize);resize();
  window.BioPythonProgressive={update(detail,show){
