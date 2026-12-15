@@ -74,3 +74,7 @@ main h2 {font-size:1.1rem;letter-spacing:-.015em;margin:21px 0 11px;line-height:
 @media(max-height:650px){main header{height:52px}.intro{margin:12px 0}.sprite,#buddy{height:60px;width:60px}}
 @media(prefers-reduced-motion:no-preference){#feedback:not([hidden]),#mission:not([hidden]) {animation:appear .24s ease-out} @keyframes appear{from{transform:translateY(6px);opacity:.2}}}
 @media(prefers-reduced-motion:reduce){#buddy{animation:none}main button{transition:none}}
+#prompt:focus {outline:0}
+.typing main {padding-bottom:calc(var(--covered) + 82px)}
+.typing #actions {position:fixed;inset:auto 0 var(--covered);padding:10px 16px;max-width:570px;margin:auto;z-index:3}
+#code {scroll-margin-bottom:90px}

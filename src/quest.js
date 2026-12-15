@@ -32,7 +32,7 @@
       slot("Count the characters.", "len(sample_id)","len('sample_id')","sample_id")]},
     6:{template:"current_total = {{0}}",slots:[slot("Which expression works on new counts?", "current_count * multiplier","18","current_count + multiplier")]}
   };
-  const names = ["report","description","segment_um","measurement_um","result","sample_length","current_total","summary","report_line"];
+  const printNames = {0:"report",7:"summary",8:"report_line"};
   const saveKey = "biopython.quest.preview.1";
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(saveKey)) || {}; } catch {}
@@ -101,7 +101,10 @@
     level=goal.phases[n===8?"prove":"apply"];
     puzzle=builder.catalog[goal.id+":apply"] || extra[n];
     record=records[n] ||= {answers:[],draft:"",typed:!puzzle};
-    if(puzzle)record.answers=builder.clean(puzzle,record.answers);
+    if(puzzle) {
+      record.answers=builder.clean(puzzle,record.answers);
+      if(record.status && !record.typed)record.answers.fill(null);
+    }
     $("finish").hidden=true;
     $("play").hidden=false;
     $("title").textContent=titles[n];
@@ -144,7 +147,8 @@
     const step=record.answers.indexOf(null);
     const assembled=builder.assemble(puzzle,record.answers,true);
     $("program").replaceChildren();
-    const parts=assembled.split("___");
+    const visibleCode=step<0 ? assembled : assembled.split("\n").slice(0,assembled.split("\n").findIndex(line=>line.includes("___"))+1).join("\n");
+    const parts=visibleCode.split("___");
     parts.forEach((part,i)=>{
       if(i) {
         const blank=document.createElement("mark");
@@ -155,9 +159,7 @@
     });
     if(step<0){
       $("prompt").textContent="Ready to run?";
-      if(!running)actionButton($("choices"),"Undo last choice",()=>{
-        record.answers[record.answers.length-1]=null;state="play";save();render();
-      });
+      
       return;
     }
     $("prompt").textContent=index===0?(step===0?"Which expression builds this label?":"Which function displays the label?"):puzzle.slots[step].question;
@@ -173,7 +175,7 @@
         }
         record.answers[step]=value;
         state="play";save();render();
-        ($("choices").querySelector("button") || $("action")).focus({preventScroll:true});
+        $("prompt").focus({preventScroll:true});
       });
       choice.dataset.key="ABC"[i];
     });
@@ -212,6 +214,7 @@
   async function check() {
     const code=record.typed?record.draft:builder.assemble(puzzle,record.answers);
     if(!code?.trim()){feedback("Your turn","Type your Python code first.",false);render();return;}
+    $("code").blur();
     running=true;state="play";render();
     try{
       const results=await runPython(code);
@@ -227,7 +230,7 @@
       }else if(results.length!==level.public_checks.length){
         throw Error("The checks stopped early. Run again.");
       }else{
-        const missingPrint=[0,7,8].includes(index) && results.some((result,i)=>{
+        const missingPrint=printNames[index] && results.some((result,i)=>{
           const v=level.public_checks[i].inputs;
           const expected=index===0?v.specimen+": "+v.fields+" fields":index===7?
             [v.specimen_id,v.field_count+" fields",(v.width_pixels/v.pixels_per_um).toFixed(1)+" um","channel "+v.channel_name].join(" | "):
@@ -235,7 +238,7 @@
           return !result.stdout.split(/\r?\n/).includes(expected);
         });
         if(missingPrint){
-          feedback("Almost there","The stored value passed. Print "+names[index]+" to display it.",false);
+          feedback("Almost there","The stored value passed. Print "+printNames[index]+" to display it.",false);
         }else{
           const guided=record.assisted || !record.typed;
           if(record.status!=="passed")record.status=guided?"guided":"passed";
@@ -279,11 +282,25 @@
     const review=levels.findIndex((g,n)=>records[n]?.status==="guided");
     if(next>=0)actionButton($("finish"),"Continue practice →",()=>openLevel(next));
     else if(review>=0)actionButton($("finish"),"Try without hints →",()=>{
-      records[review]={answers:[],draft:"",typed:true,status:"guided"};
+      records[review]={answers:[],draft:records[review].draft,typed:true,status:"guided"};
       openLevel(review);
     });
     else actionButton($("finish"),"Choose a challenge",showMap);
   }
+  function positionActions(){
+    const view=window.visualViewport;
+    const inset=view && view.scale<=1.01 ? document.documentElement.clientHeight-view.height-view.offsetTop : 0;
+    const typing=document.activeElement===$("code") && inset>90;
+    document.body.classList.toggle("typing",typing);
+    document.body.style.setProperty("--covered",typing ? Math.round(inset)+"px":"0px");
+  }
+  window.visualViewport?.addEventListener("resize",positionActions);
+  window.visualViewport?.addEventListener("scroll",positionActions);
+  $("code").onfocus=positionActions;
+  $("code").onblur=positionActions;
+  $("actions").onpointerdown=event=>{
+    if(document.body.classList.contains("typing"))event.preventDefault();
+  };
   $("code").oninput=()=>{
     record.draft=$("code").value;
     if(state==="retry"){state="play";$("feedback").hidden=true;}
@@ -291,6 +308,9 @@
   };
   $("help").onclick=()=>{
     const options=sheet("Need a hand?");
+    if(puzzle && !record.typed && record.answers.some(Boolean))actionButton(options,"Restart this puzzle",()=>{
+      record.answers=builder.clean(puzzle,[]);state="play";$("panel").close();save();render();
+    });
     actionButton(options,"Give me a hint",()=>{
       record.assisted=true;save();
       const p=document.createElement("p");p.textContent=hints[index];
