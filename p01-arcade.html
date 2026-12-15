@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#090f20">
+  <title>Specimen Quest · BioPython Arcade</title>
+  <link rel="stylesheet" href="./src/tutorials/p01-viewer.css">
+  <link rel="stylesheet" href="./src/tutorials/microscopy-storyboard.css">
+  <link rel="stylesheet" href="./src/quest.css">
+  <script defer src="./src/arcade-code-builder.js"></script>
+  <script defer src="./src/tutorials/p01-data.js"></script>
+  <script defer src="./src/tutorials/learning-illustrations.js"></script>
+  <script defer src="./src/tutorials/microscopy-storyboard.js"></script>
+  <script defer src="./src/tutorials/p01-viewer.js"></script>
+  <script defer src="./src/quest.js"></script>
+</head>
+<body data-theme="dark">
+  <div hidden><span id="phase-description"></span></div>
+  <main>
+    <header>
+      <button id="map" aria-label="Challenge map" title="Challenge map"><span></span><span></span><span></span></button>
+      <div class="brand">BioPython <strong>ARCADE</strong></div>
+      <button id="sound" aria-label="Sound" title="Sound" aria-pressed="false">Sound off</button>
+    </header>
+    <div id="progress" role="group" aria-label="Chapter progress"></div>
+    <article id="game">
+      <div class="intro">
+        <div><div id="level">PYTHON · 01</div><h1 id="title" tabindex="-1">Loading your challenge…</h1></div>
+        <div class="sprite" aria-hidden="true"><canvas id="buddy" width="32" height="32"></canvas></div>
+      </div>
+      <div id="play" hidden>
+        <div id="mission">
+          <div class="example">
+            <div class="caption" id="target-label">Target</div>
+            <pre id="target"></pre>
+            <div id="inputs"></div>
+          </div>
+          <h2 id="prompt"></h2>
+          <pre id="program"></pre>
+          <textarea id="code" hidden aria-label="Your Python code" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"></textarea>
+          <div id="choices"></div>
+        </div>
+        <section id="feedback" aria-live="polite" hidden>
+          <h2 id="verdict"></h2><p id="reason"></p>
+          <pre id="output" hidden></pre>
+        </section>
+        <div id="actions"><button id="help">Help</button><button id="action" hidden>Run &amp; check</button></div>
+      </div>
+      <button id="reload" hidden>Retry loading</button>
+      <section id="finish" hidden></section>
+    </article>
+    <dialog id="panel" aria-labelledby="heading">
+      <div class="sheet"><div class="row"><h2 id="heading"></h2><button id="close" aria-label="Close">×</button></div>
+      <div id="options"></div></div>
+    </dialog>
+  </main>
+</body>
+</html>

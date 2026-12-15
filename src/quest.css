@@ -1,0 +1,76 @@
+* {box-sizing:border-box}
+[hidden]{display:none!important}
+:root {
+  color-scheme:dark;
+  --bg:#090f20; --text:#f4f7ff; --surface:#121e35; --surface2:#1d2b48;
+  --muted:#a9bad4; --line:#334363; --green:#58f1cd; --gold:#ffd588; --lilac:#b8a1ff;
+  --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+  font:16px/1.45 system-ui,sans-serif;
+}
+body {margin:0; color:var(--text); background:var(--bg); min-height:100dvh}
+body::before {content:"";position:fixed;inset:0;z-index:-1;
+  background:radial-gradient(ellipse at 50% 0%,#1b2c4a66,transparent 65%),radial-gradient(#91a7dd11 1px,transparent 1px) 0 0/19px 19px}
+main {max-width:570px; padding:0 clamp(16px,5vw,25px) 24px; margin:auto}
+main button,main textarea {color:inherit;font:inherit}
+main button {min-height:46px;padding:10px 16px;border:1px solid var(--line);border-radius:13px;
+  font-weight:650;cursor:pointer;background:var(--surface);touch-action:manipulation;transition:background .12s,transform .12s}
+main button:active {transform:translateY(2px)}
+main button:disabled{opacity:.6;cursor:wait}
+main button:focus-visible,main textarea:focus {outline:3px solid var(--green);outline-offset:3px}
+main header,.row,.intro,#actions {display:flex;align-items:center;justify-content:space-between;gap:12px}
+main header {height:72px}
+main header button {border:0;background:transparent;padding:0;color:var(--muted);font-size:13px}
+#map {width:44px;display:grid;align-content:center;justify-content:center;gap:4px;margin-left:-10px}
+#map span {height:2px;background:currentColor;width:19px;border-radius:4px}
+#sound {min-width:61px}
+#sound[aria-pressed=true]{color:var(--green)}
+.brand {font-weight:750;letter-spacing:-.4px}
+.brand strong {color:var(--green);font:800 .85rem var(--mono);letter-spacing:1.6px}
+#progress {display:flex;gap:5px}
+#progress i {height:6px;flex:1;background:#273554;border-radius:3px}
+#progress .done {background:var(--green)}
+#progress .guided {background:var(--lilac)}
+#progress .current {background:var(--gold);box-shadow:0 0 12px #ffd58844}
+.intro {margin:clamp(16px,4vh,36px) 0 18px;min-height:76px}
+#level,.caption {color:var(--muted);font:700 .74rem var(--mono);letter-spacing:1.4px;text-transform:uppercase}
+#level {color:var(--green)}
+main h1 {font-size:clamp(1.5rem,5vw,2rem);line-height:1.1;letter-spacing:-.04em;margin:8px 0 0;outline:0}
+.sprite {flex:none;width:84px;height:80px;position:relative;background:radial-gradient(ellipse,#32edc020,transparent 70%)}
+#buddy {width:80px;height:80px;image-rendering:pixelated;filter:drop-shadow(0 5px 0 #020614);animation:float 3s ease-in-out infinite}
+@keyframes float {50%{transform:translateY(-4px)}}
+main pre {font:500 15px/1.55 var(--mono);margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.example {padding:16px 18px;border-radius:15px;background:linear-gradient(110deg,#142940,#15223b);border:1px solid #264058}
+#target {font-size:clamp(1rem,4vw,1.2rem);font-weight:bold;color:var(--green);margin:5px 0 10px}
+#inputs {display:flex;flex-wrap:wrap;gap:4px 16px;font:13px/1.6 var(--mono);color:#c6d4ec;overflow-wrap:anywhere}
+#inputs b {color:var(--gold);font-weight:500}
+main h2 {font-size:1.1rem;letter-spacing:-.015em;margin:21px 0 11px;line-height:1.35}
+#program,#code,#output {display:block;width:100%;border-radius:11px;padding:13px 15px;background:#060b17;color:#d9e5ff;border:1px solid #26314b}
+#program {margin-bottom:16px}
+#program mark {color:var(--green);border-bottom:2px solid currentColor;background:#58f1cd12;padding:0 6px}
+#code {font:16px/1.55 var(--mono);min-height:155px;resize:vertical;tab-size:4;caret-color:var(--green)}
+#choices,#options,#finish {display:grid;gap:10px}
+#choices button {display:flex;align-items:center;text-align:left;gap:12px;font:500 clamp(13px,3.55vw,16px)/1.5 var(--mono);padding:12px;box-shadow:0 3px #030816;overflow-wrap:anywhere;white-space:pre-wrap}
+#choices button::before {content:attr(data-key);padding:5px 0;text-align:center;min-width:28px;border-radius:8px;color:#c7b9ff;background:#2c2d51;font:700 14px var(--mono)}
+#choices button[aria-pressed=true] {border-color:var(--green);background:#123436}
+@media (hover:hover) {main button:not(:disabled):hover {border-color:var(--green);filter:brightness(1.12)}}
+#actions {margin-top:16px;padding:8px 0 max(12px,env(safe-area-inset-bottom));position:sticky;bottom:0;background:var(--bg)}
+#help {border:0;color:var(--muted);background:transparent}
+#action,#reload,#finish button {font-size:16px;flex:1;background:var(--green);border-color:transparent;color:#042623;box-shadow:0 4px #209e89}
+#feedback {margin:18px 0 0;padding:16px 18px;border-radius:14px;background:#32291e;color:var(--gold)}
+#feedback h2,.row h2 {margin:0}
+#feedback p {margin:5px 0 0;color:var(--text);overflow-wrap:anywhere}
+#feedback.pass {background:#0d342e;color:var(--green)}
+#feedback.pass h2 {font-size:1.5rem}
+#feedback #output {margin:14px 0 0}
+#panel {background:#101a30;color:var(--text);padding:0;border:1px solid var(--line);width:min(440px,93vw);max-height:85dvh;border-radius:20px}
+#panel::backdrop {background:#020817cc;backdrop-filter:blur(4px)}
+.sheet {padding:18px}
+.row {margin-bottom:12px}
+#close {font-size:23px;padding:0;width:44px}
+#options button {text-align:left}
+#options p {margin:0 0 10px;overflow-wrap:anywhere}
+#options .passed {color:var(--green)}
+#options .assisted {color:var(--lilac)}
+@media(max-height:650px){main header{height:52px}.intro{margin:12px 0}.sprite,#buddy{height:60px;width:60px}}
+@media(prefers-reduced-motion:no-preference){#feedback:not([hidden]),#mission:not([hidden]) {animation:appear .24s ease-out} @keyframes appear{from{transform:translateY(6px);opacity:.2}}}
+@media(prefers-reduced-motion:reduce){#buddy{animation:none}main button{transition:none}}
