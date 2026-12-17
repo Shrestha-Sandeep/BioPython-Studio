@@ -18,8 +18,13 @@
   <script defer src="./src/arcade-discovery.js"></script>
   <script defer src="./src/quest-steps.js"></script>
   <script defer src="./src/exopher-project.js"></script>
+  <script defer src="./src/exopher-images.js"></script>
   <script defer src="./src/quest.js"></script>
   <style>
+    #image-field {margin:14px 0}
+    #sample-field {width:min(42vw,160px);height:auto;image-rendering:pixelated;display:block;margin-bottom:8px;border:1px solid var(--line)}
+    #image-pixels {overflow:auto;white-space:pre}
+    #finish > a {color:var(--green)}
     #project-data {margin:12px 0}
     #project-csv {max-height:12rem;overflow:auto;white-space:pre}
     #project-data a,#quest-figures a,#options > a {display:block;color:var(--green);padding:10px 0}
@@ -60,6 +65,11 @@
             <pre id="project-csv"></pre>
             <a id="download-csv" download="exopher-fields.csv">Download CSV</a>
           </details>
+          <figure id="image-field" hidden>
+            <canvas id="sample-field" role="img" aria-label="Synthetic fluorescence field with bright spots against a dark background"></canvas>
+            <figcaption id="image-field-caption"></figcaption>
+            <details><summary>View pixel values</summary><pre id="image-pixels"></pre></details>
+          </figure>
           <h2 id="prompt" tabindex="-1"></h2>
           <pre id="program"></pre>
           <textarea id="code" hidden aria-label="Your Python code" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"></textarea>

@@ -25,9 +25,11 @@
   try { saved = JSON.parse(localStorage.getItem(saveKey)) || {}; } catch {}
   const catalog=window.BioPythonCourseCatalog;
   const params=new URLSearchParams(location.search);
-  const project=params.get("project")==="exopher"?window.BioPythonExopherProject:null;
+  const imageProject=params.get("project")==="exopher-images";
+  const project=imageProject?window.BioPythonExopherImages:
+    params.get("project")==="exopher"?window.BioPythonExopherProject:null;
   const requested=params.get("chapter");
-  const chapterId=project?"EXOPHER":catalog.ids.includes(requested)?requested:"P01";
+  const chapterId=imageProject?"EXOPHER-IMAGES":project?"EXOPHER":catalog.ids.includes(requested)?requested:"P01";
   const custom=chapterId==="P01";
   const chapterSaveKey=custom?saveKey:saveKey+"."+chapterId;
   if(!custom) {
@@ -101,7 +103,7 @@
     const due=dueIndex()>=0;
     $("map").classList.toggle("ready",due);
     $("map").setAttribute("aria-label",due?"Challenge map · Review due":"Challenge map");
-    $("level").textContent=(project?"Exopher Data Project · ":"")+(index+1)+" / "+levels.length+"  ·  "+(record.review?"Review · ":"")+(stage===7?"Example":stages[stage]);
+    $("level").textContent=(project?project.title+" · ":"")+(index+1)+" / "+levels.length+"  ·  "+(record.review?"Review · ":"")+(stage===7?"Example":stages[stage]);
   }
   function openLevel(n,review=false) {
     if(running)return;
@@ -159,8 +161,23 @@
     $("target-label").textContent=stage===0?"Look at this":"Target";
     $("target").textContent=stage===0?prediction.stimulus:level.target||"";
     $("inputs").replaceChildren();
-    $("project-data").hidden=!project;
-    if(project){
+    $("project-data").hidden=!project || imageProject;
+    $("image-field").hidden=!imageProject;
+    if(imageProject){
+      const {pixels,threshold,manual_count}=level.inputs;
+      const canvas=$("sample-field");
+      canvas.width=pixels[0].length;
+      canvas.height=pixels.length;
+      const ctx=canvas.getContext("2d");
+      pixels.forEach((row,y)=>row.forEach((value,x)=>{
+        ctx.fillStyle="rgb("+value+","+value+","+value+")";
+        ctx.fillRect(x,y,1,1);
+      }));
+      $("image-field-caption").textContent="Invented fluorescence field · cutoff "+threshold+
+        (index===2?" · manual count "+manual_count:"");
+      $("image-pixels").textContent=pixels.map(row=>row.map(v=>String(v).padStart(3)).join(" ")).join("\n");
+    }
+    if(project && !imageProject){
       const dataset=level.inputs.csv_text;
       $("project-csv").textContent=dataset;
       $("download-csv").href="data:text/csv;charset=utf-8,"+encodeURIComponent(dataset);
@@ -413,7 +430,7 @@
         const independent=!record.helped;
         if(!(project && levels[index].final) && record.status!=="passed")record.status=independent?"passed":"guided";
         const days=schedule(record,Date.now(),independent && !record.missed);
-        const reason=project && levels[index].plot?"Your figure has one dot per replicate. Describe what you see and what four invented replicates can tell you.":stage===6?"Your code works with new data.":mission?.success||"Your solution passed.";
+        const reason=imageProject && index===2?"At this cutoff, one field has an extra bright speck and the other has a dim spot the mask misses. Check both kinds of error.":project && levels[index].plot?"Your figure has one dot per replicate. Describe what you see and what four invented replicates can tell you.":stage===6?"Your code works with new data.":mission?.success||"Your solution passed.";
         if(project && levels[index].final)record.interpreted=false;
         win(project && levels[index].final?"✓ Plot passed":independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified+(days===1?" Review tomorrow.":" Review in "+days+" days."),null,printed);
         if(project && levels[index].plot){
@@ -451,8 +468,9 @@
     const launch=document.createElement("a");
     launch.className="start-project";
     launch.href="./p01-arcade.html?project=exopher";
-    launch.textContent=project?"Resume Exopher Data Project →":"Start Exopher Data Project →";
+    launch.textContent=project && !imageProject?"Resume Exopher Data Project →":"Start Exopher Data Project →";
     list.append(launch);
+    addImageProjectLink(list);
     const path=document.createElement("ol");
     for(const text of ["Analyze a table of microscope measurements","Measure objects in images","Test a model on new biological replicates","Share an analysis someone else can run"]){
       const item=document.createElement("li");
@@ -509,8 +527,14 @@
     });
     actionButton(list,"See results",()=>{$("panel").close();summary();});
   }
+  function addImageProjectLink(parent){
+    const link=document.createElement("a");
+    link.href="./p01-arcade.html?project=exopher-images";
+    link.textContent="Exopher Image Project →";
+    parent.append(link);
+  }
   function addNotebookLink(parent){
-    if(!project)return;
+    if(!project?.notebook)return;
     const plotIndex=levels.findLastIndex((goal,n)=>goal.plot && records[n]?.notebookCode);
     if(plotIndex<0)return;
     const code=records[plotIndex].notebookCode;
@@ -532,6 +556,7 @@
     line.textContent=(completed-guided)+" independent · "+guided+" guided";
     $("finish").replaceChildren(line);
     addNotebookLink($("finish"));
+    if(project && !imageProject && completed===levels.length)addImageProjectLink($("finish"));
     const next=!record.status?index:levels.findIndex((g,n)=>!records[n]?.status);
     const review=levels.findIndex((g,n)=>records[n]?.status==="guided");
     if(next>=0)actionButton($("finish"),"Continue practice →",()=>{openLevel(next);if(state==="pass")proceed();});
