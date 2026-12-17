@@ -27,7 +27,9 @@
  classic.setAttribute("aria-current","page");
  const quest=node("a","","Specimen Quest");
  quest.href="./p01-arcade.html";
- arcadeSwitch.append(classic,quest);
+ const start=node("a","","Start here");
+ start.href="./p01-arcade.html?start=1";
+ arcadeSwitch.append(classic,quest,start);
  header.append(arcadeSwitch,progress);
  const scroll=node("section","pa-scroll"),content=node("div","pa-content"),footer=node("footer","pa-footer");scroll.append(content);root.append(header,scroll,footer);document.body.append(root);
  const snapshot=()=>api()?.snapshot();

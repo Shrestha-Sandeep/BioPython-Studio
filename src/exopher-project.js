@@ -1,0 +1,81 @@
+/* Synthetic teaching data. No records are drawn from a real experiment. */
+"use strict";
+(() => {
+  const csv=`replicate,condition,worm_id,field_id,exophers
+R1,control,W01,F01,0
+R1,control,W01,F02,2
+R1,control,W02,F01,3
+R2,control,W03,F01,0
+R2,control,W03,F02,2
+R2,control,W04,F01,1
+R3,treated,W05,F01,1
+R3,treated,W05,F02,3
+R3,treated,W06,F01,4
+R4,treated,W07,F01,3
+R4,treated,W07,F02,5
+R4,treated,W08,F01,2
+R4,treated,W08,F02,
+R4,treated,W07,F02,5
+`;
+  const changed=csv.replace("W01,F01,0","W01,F01,4").replaceAll("W08","W09");
+  const load="from io import StringIO\nimport pandas as pd\n\n";
+  const clean=load+"rows = pd.read_csv(StringIO(csv_text))\nclean = rows.drop_duplicates().dropna(subset=['exophers'])\n";
+  const summarize=clean+
+    "worms = clean.groupby(['replicate', 'condition', 'worm_id'], as_index=False)['exophers'].mean()\n"+
+    "replicates = worms.groupby(['replicate', 'condition'], as_index=False)['exophers'].mean()\n";
+  const fixtures=[csv,changed];
+  const steps=[
+    {
+      title:"Count fields per worm", chapter:"I07",
+      task:"Read csv_text as a table. Store the number of rows for each worm in field_counts. Count every row for now, even duplicates and missing measurements.",
+      starter:load,
+      hint:"Use pd.read_csv(StringIO(csv_text)), then group by worm_id and call .size(). Use .to_dict() if you prefer a dictionary.",
+      checks:fixtures.map((csv_text,i)=>({inputs:{csv_text},assertions:[
+        `dict(field_counts) == {'W01':2,'W02':1,'W03':2,'W04':1,'W05':2,'W06':1,'W07':3,'${i?"W09":"W08"}':2}`
+      ]}))
+    },
+    {
+      title:"Clean the table", chapter:"I07",
+      task:"Load csv_text into rows. Save a cleaned table as clean. Remove exact duplicate rows and exclude rows with a missing exopher count. Keep real zeros.",
+      starter:load+"rows = pd.read_csv(StringIO(csv_text))\n",
+      hint:"Use .drop_duplicates() first. Then use .dropna(subset=['exophers']). A missing value is different from a count of zero.",
+      checks:fixtures.map((csv_text,i)=>({inputs:{csv_text},assertions:[
+        "list(clean.columns) == ['replicate','condition','worm_id','field_id','exophers']",
+        "len(clean) == 12 and not clean.duplicated().any() and not clean.exophers.isna().any()",
+        `sorted(clean.exophers.tolist()) == ${i?"[0,1,1,2,2,2,3,3,3,4,4,5]":"[0,0,1,1,2,2,2,3,3,3,4,5]"}`
+      ]}))
+    },
+    {
+      title:"Give each worm equal weight", chapter:"I11",
+      task:"Calculate the mean exopher count per field for each worm. Then average those worm means within each replicate. Store the four rows in replicates with columns replicate, condition, and exophers.",
+      starter:clean+"\n",
+      hint:"Group by replicate, condition and worm_id first. Use mean() for exophers. Then group those results by replicate and condition and use mean() again. Use as_index=False for both groupings.",
+      checks:fixtures.map((csv_text,i)=>({inputs:{csv_text},assertions:[
+        "list(replicates.columns) == ['replicate','condition','exophers']",
+        "replicates.sort_values('replicate').replicate.tolist() == ['R1','R2','R3','R4']",
+        "replicates.sort_values('replicate').condition.tolist() == ['control','control','treated','treated']",
+        `replicates.sort_values('replicate').exophers.tolist() == [${i?3:2},1,3,3]`
+      ]}))
+    },
+    {
+      title:"Plot one dot per replicate", chapter:"I12", plot:true,
+      task:"Using replicates, draw a scatter plot with condition on the x-axis and exophers on the y-axis. Use the supplied ax. Label the axes Condition and Mean exophers per field.",
+      starter:summarize+"\nimport matplotlib.pyplot as plt\n\nfig, ax = plt.subplots()\n",
+      hint:"Try ax.scatter(replicates['condition'], replicates['exophers']). Then use ax.set_xlabel() and ax.set_ylabel(). Each dot is a replicate mean.",
+      checks:fixtures.map((csv_text,i)=>({inputs:{csv_text},assertions:[
+        "ax.get_xlabel() == 'Condition' and ax.get_ylabel() == 'Mean exophers per field'",
+        `sorted(float(y) for collection in ax.collections for _,y in collection.get_offsets()) == ${i?"[1,3,3,3]":"[1,2,3,3]"}`,
+        "len(ax.get_xticklabels()) == 2 and [tick.get_text() for tick in ax.get_xticklabels()] == ['control','treated']",
+        `sorted((int(x),float(y)) for collection in ax.collections for x,y in collection.get_offsets()) == [(0,1),(0,${i?3:2}),(1,3),(1,3)]`
+      ]}))
+    }
+  ];
+  steps.forEach((s,i)=>{
+    s.id="EXOPHER-"+(i+1);
+    s.why=["Start by seeing how rows map to worms.","Missing counts and duplicates can change the result.",
+      "A worm with more photographed fields should not get more weight.","Each dot summarizes one biological replicate."][i];
+    s.phases={apply:{description:s.task,starter_code:s.starter,preview_inputs:{csv_text:csv},public_checks:s.checks}};
+    s.hints={apply:[s.hint]};
+  });
+  window.BioPythonExopherProject={csv,title:"Exopher Data Project",goals:steps};
+})();

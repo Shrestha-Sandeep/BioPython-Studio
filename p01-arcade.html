@@ -17,13 +17,24 @@
   <script defer src="./src/tutorials/p01-viewer.js"></script>
   <script defer src="./src/arcade-discovery.js"></script>
   <script defer src="./src/quest-steps.js"></script>
+  <script defer src="./src/exopher-project.js"></script>
   <script defer src="./src/quest.js"></script>
+  <style>
+    #project-data {margin:12px 0}
+    #project-csv {max-height:12rem;overflow:auto;white-space:pre}
+    #project-data a,#quest-figures a,#options > a {display:block;color:var(--green);padding:10px 0}
+    #options .start-project {padding:10px 14px;background:var(--green);color:#042623;border-radius:10px;font-weight:700}
+    #options ol {margin:5px 0;padding-left:22px}
+    #options li {margin:4px 0}
+    main header {gap:5px}
+  </style>
 </head>
 <body data-theme="dark">
   <div hidden><span id="phase-description"></span></div>
   <main>
     <header>
       <button id="map" aria-label="Challenge map" title="Challenge map"><span></span><span></span><span></span></button>
+      <button id="start-here" type="button">Start here</button>
       <button id="chapters" type="button">Chapters</button>
       <button id="sound" aria-label="Sound" title="Sound" aria-pressed="false">Sound off</button>
     </header>
@@ -44,6 +55,11 @@
             <pre id="target"></pre>
             <div id="inputs"></div>
           </div>
+          <details id="project-data" hidden><summary>View the invented dataset</summary>
+            <p>The CSV text is supplied to your code as <code>csv_text</code>.</p>
+            <pre id="project-csv"></pre>
+            <a id="download-csv" download="exopher-fields.csv">Download CSV</a>
+          </details>
           <h2 id="prompt" tabindex="-1"></h2>
           <pre id="program"></pre>
           <textarea id="code" hidden aria-label="Your Python code" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"></textarea>

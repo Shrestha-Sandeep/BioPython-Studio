@@ -24,8 +24,10 @@
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(saveKey)) || {}; } catch {}
   const catalog=window.BioPythonCourseCatalog;
-  const requested=new URLSearchParams(location.search).get("chapter");
-  const chapterId=catalog.ids.includes(requested)?requested:"P01";
+  const params=new URLSearchParams(location.search);
+  const project=params.get("project")==="exopher"?window.BioPythonExopherProject:null;
+  const requested=params.get("chapter");
+  const chapterId=project?"EXOPHER":catalog.ids.includes(requested)?requested:"P01";
   const custom=chapterId==="P01";
   const chapterSaveKey=custom?saveKey:saveKey+"."+chapterId;
   if(!custom) {
@@ -113,7 +115,7 @@
     record.drafts ||= {5:record.draft||""};
     record.helped ??= !!record.assisted;
     if(puzzle)record.answers=builder.clean(puzzle,record.answers);
-    record.stage ??= !custom ? 7 : n>=7 || record.typed || record.status ? 5 : record.answers.some(Boolean)?1:0;
+    record.stage ??= project ? 5 : !custom ? 7 : n>=7 || record.typed || record.status ? 5 : record.answers.some(Boolean)?1:0;
     if(review){
       record.review=true;
       record.helped=false;
@@ -143,7 +145,7 @@
       level={
         phase, title:goal.title,
         prompt:stage===7?(goal.worked_example?.predict||task.description||"Run the example and inspect the result."):task.description,
-        target:stage===7?goal.why:"",
+        target:stage===7||project?goal.why:"",
         starter:stage===7?(task.starter_code||goal.worked_example?.code||""):task.starter_code||"",
         inputs:task.preview_inputs||{},
         cases:stage===7?[]:task.public_checks||[],
@@ -157,7 +159,8 @@
     $("target-label").textContent=stage===0?"Look at this":"Target";
     $("target").textContent=stage===0?prediction.stimulus:level.target||"";
     $("inputs").replaceChildren();
-    if(stage!==0)for(const [name,value] of Object.entries(custom?level.cases[0].inputs:level.inputs)){
+    $("project-data").hidden=!project;
+    if(stage!==0 && !project)for(const [name,value] of Object.entries(custom?level.cases[0].inputs:level.inputs)){
       const line=document.createElement("span"), val=document.createElement("b");
       val.textContent=literal(value);
       line.append(name+" = ",val);
@@ -228,6 +231,7 @@
     $("mission").hidden=state==="pass";
     $("map").disabled=running;
     $("chapters").disabled=running;
+    $("start-here").disabled=running;
     $("choices").replaceChildren();
     $("action").disabled=running;
     $("action").hidden=false;
@@ -333,7 +337,7 @@
           clearTimeout(timer);
           resolve(data.results||[data.result]);
         };
-        const fields=level.cases.length?{type:"check",cases:level.cases}:{type:"run",inputs:level.inputs};
+        const fields=level.cases.length?{type:"check",cases:level.cases,renderFirst:!!(project && levels[index].plot)}:{type:"run",inputs:level.inputs};
         const selected=$("quest-upload").hidden?[]:Array.from($("quest-files").files);
         Promise.all(selected.map(async file=>({name:file.name,bytes:await file.arrayBuffer()}))).then(files=>{
           if(worker)worker.postMessage({id,code,files,...fields},files.map(file=>file.bytes));
@@ -374,7 +378,19 @@
         if(record.status!=="passed")record.status=independent?"passed":"guided";
         const days=schedule(record,Date.now(),independent && !record.missed);
         const reason=stage===6?"Your code works with new data.":mission?.success||"Your solution passed.";
+        if(project && levels[index].plot && !results[0]?.figures?.length)return retry("The values passed, but Python couldn’t display the figure. Try running again.",printed,false);
         win(independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified+(days===1?" Review tomorrow.":" Review in "+days+" days."),null,printed);
+        if(project && levels[index].plot){
+          const uri=results[0].figures[0];
+          const img=document.createElement("img");
+          img.src=uri;
+          img.alt="Mean exopher count per field, one dot per biological replicate";
+          const download=document.createElement("a");
+          download.href=uri;
+          download.download="exopher-replicates.png";
+          download.textContent="Save figure";
+          $("quest-figures").append(img,download);
+        }
       }else{
         const reason=!custom?"Your solution passed. Try the follow-up exercise.":stage===2?mission.why:stage===4?"Bug fixed. Now write your own version.":mission.success;
         win("✓ Correct!",reason+" "+verified,custom?stage+1:6,printed);
@@ -390,8 +406,28 @@
   function dueIndex(){
     return levels.findIndex((g,n)=>records[n]?.due<=Date.now() && !(records[n].review && !records[n].win));
   }
+  function showStart(){
+    const list=sheet("Start here");
+    const intro=document.createElement("p");
+    intro.textContent="Your path through BioPython starts with one figure from invented exopher measurements.";
+    list.append(intro);
+    const launch=document.createElement("a");
+    launch.className="start-project";
+    launch.href="./p01-arcade.html?project=exopher";
+    launch.textContent=project?"Resume Exopher Data Project →":"Start Exopher Data Project →";
+    list.append(launch);
+    const path=document.createElement("ol");
+    for(const text of ["Analyze a table of microscope measurements","Measure objects in images","Test a model on new biological replicates","Share an analysis someone else can run"]){
+      const item=document.createElement("li");
+      item.textContent=text;
+      path.append(item);
+    }
+    list.append(path);
+    actionButton(list,"Browse all chapters",showChapters);
+  }
   function showChapters(){
     const list=sheet("Choose a chapter");
+    actionButton(list,"Start here →",showStart);
     const names=["Python foundations","Microscopy and image analysis","Sequence analysis","Machine learning","Advanced research"];
     catalog.groups.forEach((ids,i)=>{
       const group=document.createElement("details");
@@ -413,6 +449,7 @@
     if(running||!levels)return;
     const list=sheet(chapterTitle);
     actionButton(list,"Choose a chapter →",showChapters);
+    if(project)actionButton(list,"Project overview",showStart);
     const caption=document.createElement("div");
     caption.className="caption";caption.textContent="Remind me to pause after";list.append(caption);
     const time=document.createElement("div");
@@ -518,11 +555,27 @@
       options.replaceChildren(p);
       actionButton(options,"Back to challenge",()=>$("panel").close());
     });
+    if(project){
+      const review=document.createElement("a");
+      review.href="./p01-arcade.html?chapter="+levels[index].chapter;
+      review.target="_blank";
+      review.rel="noopener";
+      review.textContent="Practice this skill · "+levels[index].chapter+" ↗";
+      options.append(review);
+      if(index===1){
+        const tables=document.createElement("a");
+        tables.href="./p01-arcade.html?chapter=I08";
+        tables.target="_blank";
+        tables.rel="noopener";
+        tables.textContent="More table practice · I08 ↗";
+        options.append(tables);
+      }
+    }
     actionButton(options,"▶ Watch chapter example",async()=>{
       $("panel").close();
       record.helped=true;save();
       const player=window.BioPythonExamples;
-      if(!await player?.openChapter(chapterId,$("help")))retry("Example unavailable. "+level.hint,"",false);
+      if(!await player?.openChapter(project?levels[index].chapter:chapterId,$("help")))retry("Example unavailable. "+level.hint,"",false);
     });
     if(stage<5||stage===7)actionButton(options,"Write my own code",()=>enter(5));
     if(index<levels.length-1)actionButton(options,"Skip for now",()=>openLevel(index+1));
@@ -533,6 +586,7 @@
     else check();
   };
   $("map").onclick=showMap;
+  $("start-here").onclick=()=>{if(!running)showStart();};
   $("chapters").onclick=()=>{if(!running)showChapters();};
   $("close").onclick=()=>$("panel").close();
   function showSound(){
@@ -544,12 +598,20 @@
     drawBuddy(false);showSound();
     $("map").disabled=true;
     try{
-      const response=await fetch("./content/"+chapterId.toLowerCase()+"/lesson.json");
-      if(!response.ok)throw Error();
-      const chapter=await response.json();
+      let chapter=project;
+      if(project){
+        $("project-csv").textContent=project.csv;
+        $("download-csv").href="data:text/csv;charset=utf-8,"+encodeURIComponent(project.csv);
+        $("chapters").textContent="Chapters";
+      }else{
+        const response=await fetch("./content/"+chapterId.toLowerCase()+"/lesson.json");
+        if(!response.ok)throw Error();
+        chapter=await response.json();
+      }
       chapterTitle=chapter.title||chapterTitle;
       levels=[...chapter.goals,chapter.capstone,chapter.review].filter(goal=>goal?.phases);
       openLevel(Number.isInteger(saved.index) && levels[saved.index]?saved.index:0);
+      if(params.get("start")==="1" && !project)showStart();
 
     }catch{
       $("title").textContent="Couldn’t load the chapter";

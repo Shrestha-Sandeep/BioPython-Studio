@@ -129,7 +129,7 @@ function runCode(pyodide, code, inputs = {}, assertions = [], renderFigures = fa
   }
 }
 self.onmessage = async event => {
-  const { id, type, code, inputs, cases, files=[] } = event.data ?? {};
+  const { id, type, code, inputs, cases, files=[], renderFirst=false } = event.data ?? {};
   if (!Number.isInteger(id) || !["run", "check"].includes(type)) return;
   try {
     if (typeof code !== "string" || code.length > 20000) throw new Error("Python code is empty or exceeds the 20,000-character P01 limit.");
@@ -143,7 +143,7 @@ self.onmessage = async event => {
     if (!Array.isArray(cases) || cases.length === 0 || cases.length > 12) throw new Error("Invalid practice-check definition.");
     const results = [];
     for (const item of cases) {
-      const current = runCode(py, code, item.inputs ?? {}, item.assertions ?? [], false, imagePaths);
+      const current = runCode(py, code, item.inputs ?? {}, item.assertions ?? [], renderFirst === true && results.length === 0, imagePaths);
       results.push(current);
       if (current.traceback || current.checks.some(c => !c.passed)) break;
     }
