@@ -70,14 +70,43 @@ R4,treated,W07,F02,5
       ]}))
     }
   ];
+  const freshCsv=`replicate,condition,worm_id,field_id,exophers
+B1,control,W11,F01,0
+B1,control,W11,F02,0
+B1,control,W11,F03,3
+B1,control,W12,F01,1
+B2,control,W13,F01,0
+B2,control,W14,F01,2
+B2,control,W14,F02,4
+B3,treated,W15,F01,3
+B3,treated,W15,F02,5
+B3,treated,W16,F01,2
+B4,treated,W17,F01,6
+B4,treated,W17,F02,2
+B4,treated,W18,F01,5
+B4,treated,W18,F02,
+B4,treated,W17,F01,6
+`;
+  const finalChecks=[freshCsv,freshCsv.replace("W11,F03,3","W11,F03,9")];
+  steps.push({
+    title:"Final challenge · a fresh dataset",chapter:"I12",plot:true,final:true,
+    task:"Clean the new CSV. Keep real zeros. Give each worm equal weight within its replicate, then plot one dot per replicate by condition. Use an axis named ax. Label the axes Condition and Mean exophers per field.",
+    starter:load+"import matplotlib.pyplot as plt\n\n",
+    hint:"Read csv_text with StringIO. Drop exact duplicates and missing counts. Average fields within each worm, then average worm means within each replicate. Plot the replicate means by condition.",
+    checks:finalChecks.map((csv_text,i)=>({inputs:{csv_text},assertions:[
+      "ax.get_xlabel() == 'Condition' and ax.get_ylabel() == 'Mean exophers per field'",
+      "set(tick.get_text() for tick in ax.get_xticklabels()) == {'control','treated'}",
+      `sorted(([tick.get_text() for tick in ax.get_xticklabels()][int(x)], round(float(y),8)) for collection in ax.collections for x,y in collection.get_offsets()) == [('control',${i?1.5:1}),('control',${i?2:1.5}),('treated',3),('treated',4.5)]`
+    ]}))
+  });
   steps.forEach((s,i)=>{
     s.id="EXOPHER-"+(i+1);
     s.why=["Start by seeing how rows map to worms.","Missing counts and duplicates can change the result.",
-      "A worm with more photographed fields should not get more weight.","Each dot summarizes one biological replicate."][i];
-    s.phases={apply:{description:s.task,starter_code:s.starter,preview_inputs:{csv_text:csv},public_checks:s.checks}};
+      "A worm with more photographed fields should not get more weight.","Each dot summarizes one biological replicate.","Repeat the full analysis with a new table."][i];
+    s.phases={apply:{description:s.task,starter_code:s.starter,preview_inputs:{csv_text:s.checks[0].inputs.csv_text},public_checks:s.checks}};
     s.hints={apply:[s.hint]};
   });
-  function notebook(code){
+  function notebook(code,dataset=csv){
     const markdown=source=>({cell_type:"markdown",metadata:{},source});
     const python=source=>({cell_type:"code",metadata:{},source,execution_count:null,outputs:[]});
     return JSON.stringify({
@@ -85,7 +114,7 @@ R4,treated,W07,F02,5
       metadata:{kernelspec:{name:"python3",display_name:"Python 3",language:"python"}},
       cells:[
         markdown("# Exopher Data Project\n\nRun the cells in order. The CSV contains invented measurements. The analysis uses pandas and matplotlib."),
-        python("csv_text = "+JSON.stringify(csv)),
+        python("csv_text = "+JSON.stringify(dataset)),
         python(code.trimEnd()+"\n\n# Display the same figure in this notebook.\ndisplay(ax.figure)"),
         markdown("## Interpret the plot\n\nWhat does each dot represent? Describe how the groups look in these invented data and what four replicates can tell you.")
       ]

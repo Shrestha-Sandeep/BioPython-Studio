@@ -160,6 +160,11 @@
     $("target").textContent=stage===0?prediction.stimulus:level.target||"";
     $("inputs").replaceChildren();
     $("project-data").hidden=!project;
+    if(project){
+      const dataset=level.inputs.csv_text;
+      $("project-csv").textContent=dataset;
+      $("download-csv").href="data:text/csv;charset=utf-8,"+encodeURIComponent(dataset);
+    }
     if(stage!==0 && !project)for(const [name,value] of Object.entries(custom?level.cases[0].inputs:level.inputs)){
       const line=document.createElement("span"), val=document.createElement("b");
       val.textContent=literal(value);
@@ -241,6 +246,10 @@
     if(state==="pass"){
       const next=record.win.next;
       const finished=!levels.some((g,n)=>n>index && !records[n]?.status);
+      if(project && levels[index].final && !record.interpreted){
+        $("action").textContent="Interpret the plot →";
+        return;
+      }
       $("action").textContent=next===null?(finished?"See results →":"Next challenge →"):
         ({1:"Build with taps →",2:"Arrange lines →",3:"Fill the gap →",4:"Fix a bug →",5:"Write code →",6:"Try new data →"})[next];
       $("guide").hidden=!(stage===0 && next===5);
@@ -402,10 +411,11 @@
           record.notebookCode=code;
         }
         const independent=!record.helped;
-        if(record.status!=="passed")record.status=independent?"passed":"guided";
+        if(!(project && levels[index].final) && record.status!=="passed")record.status=independent?"passed":"guided";
         const days=schedule(record,Date.now(),independent && !record.missed);
         const reason=project && levels[index].plot?"Your figure has one dot per replicate. Describe what you see and what four invented replicates can tell you.":stage===6?"Your code works with new data.":mission?.success||"Your solution passed.";
-        win(independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified+(days===1?" Review tomorrow.":" Review in "+days+" days."),null,printed);
+        if(project && levels[index].final)record.interpreted=false;
+        win(project && levels[index].final?"✓ Plot passed":independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified+(days===1?" Review tomorrow.":" Review in "+days+" days."),null,printed);
         if(project && levels[index].plot){
           const uri=results[0].figures[0];
           const img=document.createElement("img");
@@ -500,10 +510,13 @@
     actionButton(list,"See results",()=>{$("panel").close();summary();});
   }
   function addNotebookLink(parent){
-    const code=project && records[levels.findIndex(goal=>goal.plot)]?.notebookCode;
-    if(!code)return;
+    if(!project)return;
+    const plotIndex=levels.findLastIndex((goal,n)=>goal.plot && records[n]?.notebookCode);
+    if(plotIndex<0)return;
+    const code=records[plotIndex].notebookCode;
+    const dataset=levels[plotIndex].phases.apply.preview_inputs.csv_text;
     const link=document.createElement("a");
-    link.href="data:application/x-ipynb+json;charset=utf-8,"+encodeURIComponent(project.notebook(code));
+    link.href="data:application/x-ipynb+json;charset=utf-8,"+encodeURIComponent(project.notebook(code,dataset));
     link.download="exopher-data-project.ipynb";
     link.textContent="Save notebook for Colab or Jupyter";
     parent.append(link);
@@ -540,7 +553,27 @@
     if(n<0)return summary();
     openLevel(n);
   }
+  function interpret(){
+    const list=sheet("What does one dot represent?");
+    const feedback=document.createElement("p");
+    feedback.setAttribute("role","status");
+    for(const answer of ["One microscope field","One worm","One biological replicate, averaging its worm means"]){
+      actionButton(list,answer,()=>{
+        if(answer!=="One biological replicate, averaging its worm means"){
+          feedback.textContent="Look at the last grouping step. Which ID gives you one row for each dot?";
+          return;
+        }
+        record.interpreted=true;
+        if(record.status!=="passed")record.status=record.helped?"guided":"passed";
+        $("panel").close();
+        save();
+        summary();
+      });
+    }
+    list.append(feedback);
+  }
   function advance(){
+    if(project && levels[index].final && !record.interpreted)return interpret();
     if(Date.now()-sessionStart < minutes*60000)return proceed();
     const list=sheet(minutes+" minutes done");
     const text=document.createElement("p");
@@ -637,10 +670,7 @@
     $("map").disabled=true;
     try{
       let chapter=project;
-      if(project){
-        $("project-csv").textContent=project.csv;
-        $("download-csv").href="data:text/csv;charset=utf-8,"+encodeURIComponent(project.csv);
-      }else{
+      if(!project){
         const response=await fetch("./content/"+chapterId.toLowerCase()+"/lesson.json");
         if(!response.ok)throw Error();
         chapter=await response.json();
