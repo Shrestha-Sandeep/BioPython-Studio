@@ -101,7 +101,7 @@
     const due=dueIndex()>=0;
     $("map").classList.toggle("ready",due);
     $("map").setAttribute("aria-label",due?"Challenge map · Review due":"Challenge map");
-    $("level").textContent=(index+1)+" / "+levels.length+"  ·  "+(record.review?"Review · ":"")+(stage===7?"Example":stages[stage]);
+    $("level").textContent=(project?"Exopher Data Project · ":"")+(index+1)+" / "+levels.length+"  ·  "+(record.review?"Review · ":"")+(stage===7?"Example":stages[stage]);
   }
   function openLevel(n,review=false) {
     if(running)return;
@@ -112,7 +112,7 @@
     prediction=custom?window.BioPythonDiscovery.catalog[goal.id]:null;
     puzzle=custom?(builder.catalog[goal.id+":apply"]||extra[n]):null;
     record=records[n] ||= {};
-    record.drafts ||= {5:record.draft||""};
+    record.drafts ||= typeof record.draft==="string"?{5:record.draft}:{};
     record.helped ??= !!record.assisted;
     if(puzzle)record.answers=builder.clean(puzzle,record.answers);
     record.stage ??= project ? 5 : !custom ? 7 : n>=7 || record.typed || record.status ? 5 : record.answers.some(Boolean)?1:0;
@@ -327,7 +327,7 @@
         worker?.terminate();worker=null;
         reject(new Error("Python couldn’t finish. Check your connection or your code and try again."));
       };
-      const timer=setTimeout(fail,45000);
+      const timer=setTimeout(fail,project?90000:45000);
       try {
         worker ||= new Worker("./src/p01-worker.mjs",{type:"module"});
         worker.onerror=fail;
@@ -377,7 +377,7 @@
         const independent=!record.helped;
         if(record.status!=="passed")record.status=independent?"passed":"guided";
         const days=schedule(record,Date.now(),independent && !record.missed);
-        const reason=stage===6?"Your code works with new data.":mission?.success||"Your solution passed.";
+        const reason=project && levels[index].plot?"Your figure has one dot per replicate. Describe what you see and what four invented replicates can tell you.":stage===6?"Your code works with new data.":mission?.success||"Your solution passed.";
         if(project && levels[index].plot && !results[0]?.figures?.length)return retry("The values passed, but Python couldn’t display the figure. Try running again.",printed,false);
         win(independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified+(days===1?" Review tomorrow.":" Review in "+days+" days."),null,printed);
         if(project && levels[index].plot){
@@ -602,7 +602,6 @@
       if(project){
         $("project-csv").textContent=project.csv;
         $("download-csv").href="data:text/csv;charset=utf-8,"+encodeURIComponent(project.csv);
-        $("chapters").textContent="Chapters";
       }else{
         const response=await fetch("./content/"+chapterId.toLowerCase()+"/lesson.json");
         if(!response.ok)throw Error();

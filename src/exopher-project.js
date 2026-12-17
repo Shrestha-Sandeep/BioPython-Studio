@@ -13,7 +13,7 @@ R3,treated,W05,F02,3
 R3,treated,W06,F01,4
 R4,treated,W07,F01,3
 R4,treated,W07,F02,5
-R4,treated,W08,F01,2
+R4,treated,W08,F01,3
 R4,treated,W08,F02,
 R4,treated,W07,F02,5
 `;
@@ -42,7 +42,7 @@ R4,treated,W07,F02,5
       checks:fixtures.map((csv_text,i)=>({inputs:{csv_text},assertions:[
         "list(clean.columns) == ['replicate','condition','worm_id','field_id','exophers']",
         "len(clean) == 12 and not clean.duplicated().any() and not clean.exophers.isna().any()",
-        `sorted(clean.exophers.tolist()) == ${i?"[0,1,1,2,2,2,3,3,3,4,4,5]":"[0,0,1,1,2,2,2,3,3,3,4,5]"}`
+        `sorted(clean.exophers.tolist()) == ${i?"[0,1,1,2,2,3,3,3,3,4,4,5]":"[0,0,1,1,2,2,3,3,3,3,4,5]"}`
       ]}))
     },
     {
@@ -54,7 +54,7 @@ R4,treated,W07,F02,5
         "list(replicates.columns) == ['replicate','condition','exophers']",
         "replicates.sort_values('replicate').replicate.tolist() == ['R1','R2','R3','R4']",
         "replicates.sort_values('replicate').condition.tolist() == ['control','control','treated','treated']",
-        `replicates.sort_values('replicate').exophers.tolist() == [${i?3:2},1,3,3]`
+        `replicates.sort_values('replicate').exophers.tolist() == [${i?3:2},1,3,3.5]`
       ]}))
     },
     {
@@ -64,9 +64,9 @@ R4,treated,W07,F02,5
       hint:"Try ax.scatter(replicates['condition'], replicates['exophers']). Then use ax.set_xlabel() and ax.set_ylabel(). Each dot is a replicate mean.",
       checks:fixtures.map((csv_text,i)=>({inputs:{csv_text},assertions:[
         "ax.get_xlabel() == 'Condition' and ax.get_ylabel() == 'Mean exophers per field'",
-        `sorted(float(y) for collection in ax.collections for _,y in collection.get_offsets()) == ${i?"[1,3,3,3]":"[1,2,3,3]"}`,
+        `sorted(float(y) for collection in ax.collections for _,y in collection.get_offsets()) == ${i?"[1,3,3,3.5]":"[1,2,3,3.5]"}`,
         "len(ax.get_xticklabels()) == 2 and [tick.get_text() for tick in ax.get_xticklabels()] == ['control','treated']",
-        `sorted((int(x),float(y)) for collection in ax.collections for x,y in collection.get_offsets()) == [(0,1),(0,${i?3:2}),(1,3),(1,3)]`
+        `sorted((int(x),float(y)) for collection in ax.collections for x,y in collection.get_offsets()) == [(0,1),(0,${i?3:2}),(1,3),(1,3.5)]`
       ]}))
     }
   ];
