@@ -129,12 +129,18 @@ function runCode(pyodide, code, inputs = {}, assertions = [], renderFigures = fa
   }
 }
 self.onmessage = async event => {
-  const { id, type, code, inputs, cases, files=[], renderFirst=false } = event.data ?? {};
+  const { id, type, code, inputs, cases, files=[], renderFirst=false, reportProgress=false } = event.data ?? {};
   if (!Number.isInteger(id) || !["run", "check"].includes(type)) return;
   try {
     if (typeof code !== "string" || code.length > 20000) throw new Error("Python code is empty or exceeds the 20,000-character P01 limit.");
+    const report = progress => {
+      if (reportProgress) self.postMessage({id, progress});
+    };
+    report("runtime");
     const py = await ready();
+    report("packages");
     await preparePython(py, code, type === "check" ? cases ?? [] : [{inputs: inputs ?? {}}]);
+    report("code");
     const imagePaths = stageUploadedFiles(py, files);
     if (type === "run") {
       self.postMessage({ id, ok: true, result: runCode(py, code, inputs ?? {}, [], true, imagePaths) });

@@ -77,5 +77,19 @@ R4,treated,W07,F02,5
     s.phases={apply:{description:s.task,starter_code:s.starter,preview_inputs:{csv_text:csv},public_checks:s.checks}};
     s.hints={apply:[s.hint]};
   });
-  window.BioPythonExopherProject={csv,title:"Exopher Data Project",goals:steps};
+  function notebook(code){
+    const markdown=source=>({cell_type:"markdown",metadata:{},source});
+    const python=source=>({cell_type:"code",metadata:{},source,execution_count:null,outputs:[]});
+    return JSON.stringify({
+      nbformat:4,nbformat_minor:4,
+      metadata:{kernelspec:{name:"python3",display_name:"Python 3",language:"python"}},
+      cells:[
+        markdown("# Exopher Data Project\n\nRun the cells in order. The CSV contains invented measurements. The analysis uses pandas and matplotlib."),
+        python("csv_text = "+JSON.stringify(csv)),
+        python(code.trimEnd()+"\n\n# Display the same figure in this notebook.\ndisplay(ax.figure)"),
+        markdown("## Interpret the plot\n\nWhat does each dot represent? Describe how the groups look in these invented data and what four replicates can tell you.")
+      ]
+    },null,2);
+  }
+  window.BioPythonExopherProject={csv,title:"Exopher Data Project",goals:steps,notebook};
 })();

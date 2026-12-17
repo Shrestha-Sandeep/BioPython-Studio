@@ -234,6 +234,7 @@
     $("start-here").disabled=running;
     $("choices").replaceChildren();
     $("action").disabled=running;
+    $("cancel-run").hidden=!project||!running;
     $("action").hidden=false;
     $("guide").hidden=true;
     $("help").hidden=state==="pass"||running;
@@ -248,7 +249,7 @@
     $("code").hidden=stage<3;
     $("code").readOnly=running;
     $("program").hidden=stage===0 || stage>=4;
-    $("action").textContent=running?"Running Python…":level.cases.length?"Run & check":stage===7?"Run example":"Run Python";
+    $("action").textContent=running?(project?"Starting Python…":"Running Python…"):level.cases.length?"Run & check":stage===7?"Run example":"Run Python";
     if(stage===0){
       $("action").hidden=true;
       $("prompt").textContent=prediction.prompt;
@@ -319,30 +320,52 @@
     record.win={title,reason,next,printed};
     showFeedback(record.win,true);
   }
+  let cancelRun=null;
   function runPython(code) {
     return new Promise((resolve,reject)=>{
       const id=++seq;
-      const fail=()=>{
+      let phase="runtime";
+      const fail=message=>{
         clearTimeout(timer);
+        cancelRun=null;
         worker?.terminate();worker=null;
-        reject(new Error("Python couldn’t finish. Check your connection or your code and try again."));
+        reject(new Error(message));
       };
-      const timer=setTimeout(fail,project?90000:45000);
+      const timer=setTimeout(()=>{
+        const message={
+          runtime:"Python took too long to start. Try again when your connection is stable.",
+          packages:"The Python libraries took too long to load. Try again so the browser can reuse any completed downloads.",
+          code:"Python loaded, but the code took too long to finish. Check for loops that never end."
+        };
+        fail(message[phase]);
+      },project?90000:45000);
+      cancelRun=()=>fail("Run stopped. Your code is still here.");
       try {
         worker ||= new Worker("./src/p01-worker.mjs",{type:"module"});
-        worker.onerror=fail;
+        worker.onerror=()=>fail("The browser couldn’t start Python. Check your connection and try again.");
         worker.onmessage=({data})=>{
           if(data.id!==id)return;
-          if(!data.ok)return fail();
+          if(data.progress){
+            phase=data.progress;
+            $("action").textContent={
+              runtime:"Starting Python…",packages:"Loading libraries…",code:"Checking your code…"
+            }[phase];
+            return;
+          }
+          if(!data.ok){
+            const detail=String(data.error||"").split("\n")[0].slice(0,200);
+            return fail(detail||"Python couldn’t finish. Try again.");
+          }
           clearTimeout(timer);
+          cancelRun=null;
           resolve(data.results||[data.result]);
         };
         const fields=level.cases.length?{type:"check",cases:level.cases,renderFirst:!!(project && levels[index].plot)}:{type:"run",inputs:level.inputs};
         const selected=$("quest-upload").hidden?[]:Array.from($("quest-files").files);
         Promise.all(selected.map(async file=>({name:file.name,bytes:await file.arrayBuffer()}))).then(files=>{
-          if(worker)worker.postMessage({id,code,files,...fields},files.map(file=>file.bytes));
-        }).catch(fail);
-      } catch {fail();}
+          if(worker)worker.postMessage({id,code,files,reportProgress:!!project,...fields},files.map(file=>file.bytes));
+        }).catch(()=>fail("Couldn’t prepare this run. Try again."));
+      } catch {fail("The browser couldn’t start Python. Try again.");}
     });
   }
   async function check(){
@@ -374,11 +397,14 @@
       const last=custom?(stage===6||index>=7):!(level.phase==="apply" && levels[index].phases.prove?.public_checks?.length);
       const verified="Passed "+results.length+" input sets.";
       if(last){
+        if(project && levels[index].plot){
+          if(!results[0]?.figures?.length)return retry("The values passed, but Python couldn’t display the figure. Try running again.",printed,false);
+          record.notebookCode=code;
+        }
         const independent=!record.helped;
         if(record.status!=="passed")record.status=independent?"passed":"guided";
         const days=schedule(record,Date.now(),independent && !record.missed);
         const reason=project && levels[index].plot?"Your figure has one dot per replicate. Describe what you see and what four invented replicates can tell you.":stage===6?"Your code works with new data.":mission?.success||"Your solution passed.";
-        if(project && levels[index].plot && !results[0]?.figures?.length)return retry("The values passed, but Python couldn’t display the figure. Try running again.",printed,false);
         win(independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified+(days===1?" Review tomorrow.":" Review in "+days+" days."),null,printed);
         if(project && levels[index].plot){
           const uri=results[0].figures[0];
@@ -390,6 +416,7 @@
           download.download="exopher-replicates.png";
           download.textContent="Save figure";
           $("quest-figures").append(img,download);
+          addNotebookLink($("quest-figures"));
         }
       }else{
         const reason=!custom?"Your solution passed. Try the follow-up exercise.":stage===2?mission.why:stage===4?"Bug fixed. Now write your own version.":mission.success;
@@ -472,6 +499,15 @@
     });
     actionButton(list,"See results",()=>{$("panel").close();summary();});
   }
+  function addNotebookLink(parent){
+    const code=project && records[levels.findIndex(goal=>goal.plot)]?.notebookCode;
+    if(!code)return;
+    const link=document.createElement("a");
+    link.href="data:application/x-ipynb+json;charset=utf-8,"+encodeURIComponent(project.notebook(code));
+    link.download="exopher-data-project.ipynb";
+    link.textContent="Save notebook for Colab or Jupyter";
+    parent.append(link);
+  }
   function summary(){
     $("play").hidden=true;
     $("finish").hidden=false;
@@ -482,6 +518,7 @@
     const line=document.createElement("p");
     line.textContent=(completed-guided)+" independent · "+guided+" guided";
     $("finish").replaceChildren(line);
+    addNotebookLink($("finish"));
     const next=!record.status?index:levels.findIndex((g,n)=>!records[n]?.status);
     const review=levels.findIndex((g,n)=>records[n]?.status==="guided");
     if(next>=0)actionButton($("finish"),"Continue practice →",()=>{openLevel(next);if(state==="pass")proceed();});
@@ -585,6 +622,7 @@
     if(state==="pass")advance();
     else check();
   };
+  $("cancel-run").onclick=()=>cancelRun?.();
   $("map").onclick=showMap;
   $("start-here").onclick=()=>{if(!running)showStart();};
   $("chapters").onclick=()=>{if(!running)showChapters();};
