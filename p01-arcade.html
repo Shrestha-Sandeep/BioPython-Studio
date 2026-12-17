@@ -13,6 +13,8 @@
   <script defer src="./src/tutorials/learning-illustrations.js"></script>
   <script defer src="./src/tutorials/microscopy-storyboard.js"></script>
   <script defer src="./src/tutorials/p01-viewer.js"></script>
+  <script defer src="./src/arcade-discovery.js"></script>
+  <script defer src="./src/quest-steps.js"></script>
   <script defer src="./src/quest.js"></script>
 </head>
 <body data-theme="dark">
@@ -31,7 +33,7 @@
       </div>
       <div id="play" hidden>
         <div id="mission">
-          <div class="example">
+          <div class="example" id="example">
             <div class="caption" id="target-label">Target</div>
             <pre id="target"></pre>
             <div id="inputs"></div>
@@ -43,11 +45,13 @@
         </div>
         <section id="feedback" aria-live="polite" hidden>
           <h2 id="verdict"></h2><p id="reason"></p>
+          <div id="result-art" hidden></div>
           <pre id="output" hidden></pre>
         </section>
-        <div id="actions"><button id="help">Help</button><button id="action" hidden>Run &amp; check</button></div>
+        <div id="actions"><button id="help">Help</button><button id="guide" hidden>Guide me</button><button id="action" hidden>Run &amp; check</button></div>
       </div>
       <button id="reload" hidden>Retry loading</button>
+      <p id="storage-warning" hidden>Progress can only be kept in this tab.</p>
       <section id="finish" hidden></section>
     </article>
     <dialog id="panel" aria-labelledby="heading">

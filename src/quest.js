@@ -2,19 +2,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const builder = window.BioPythonCodeBuilder;
-  const titles = ["Label a specimen", "Add the channel", "Measure a segment", "Read a number", "Fix a name", "Check the length", "Recount the fields", "Build a report", "Try fresh data"];
-  const targets = ["N2_P03: 6 fields", "N2_P03: 5 fields, channel GFP", "30 µm", "12.5 · float", "plate03: 4 fields", "Length 6 + the help text for len", "18", "N2_P03 | 5 fields | 12.0 um | channel GFP", "WT_R23 / 7 fields / 17.0 um / GFP"];
-  const hints = [
-    "An f before a string lets Python replace names inside braces with their values.",
-    "Put the field count before the word fields. The channel name belongs at the end.",
-    "Divide pixels by pixels per micrometre. The pixel units cancel.",
-    "float converts numeric text. The __name__ attribute gives the name of a type.",
-    "Python needs the exact name from the inputs, including the underscore.",
-    "Read __doc__ on the function itself. Call len on the sample ID.",
-    "Start with the current count each time the program runs.",
-    "Convert width to micrometres first. Then get the name of its type and format the summary.",
-    "Start with the new variable names. Work out the units before formatting the line."
-  ];
+  const {missions,stages,exercise,diagnose,schedule,literal}=window.QuestSteps;
   const tips = [
     ["Put the specimen first. Use braces to insert each variable into the label.", "Use the function that displays a value on screen."],
     ["Each name goes inside braces. Check which value belongs after channel."],
@@ -32,19 +20,26 @@
       slot("Count the characters.", "len(sample_id)","len('sample_id')","sample_id")]},
     6:{template:"current_total = {{0}}",slots:[slot("Which expression works on new counts?", "current_count * multiplier","18","current_count + multiplier")]}
   };
-  const printNames = {0:"report",7:"summary",8:"report_line"};
   const saveKey = "biopython.quest.preview.1";
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(saveKey)) || {}; } catch {}
   const records = saved.records || {};
   let sound = !!saved.sound;
-  let index = 0, levels, level, puzzle, record, state, audio, worker, running = false, seq = 0;
+  let index=0, levels, level, puzzle, record, state, audio, worker, running=false, seq=0;
+  let stage, mission, prediction;
+  let minutes=[3,5,10].includes(saved.minutes)?saved.minutes:5;
+  let sessionStart=Date.now(), hiddenAt=0;
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)hiddenAt=Date.now();
+    else if(hiddenAt){sessionStart+=Date.now()-hiddenAt;hiddenAt=0;}
+  });
   function save() {
-    try { localStorage.setItem(saveKey,JSON.stringify({records,index,sound})); } catch {}
+    try { localStorage.setItem(saveKey,JSON.stringify({records,index,sound,minutes})); }
+    catch { $("storage-warning").hidden=false; }
   }
   function chime(success) {
     if (!sound || !window.AudioContext) return;
-    audio ||= new AudioContext();
+    try { audio ||= new AudioContext(); } catch {return;}
     audio.resume().catch(()=>{});
     (success ? [523,659,784] : [330,262]).forEach((frequency,i)=>{
       const tone=audio.createOscillator(), gain=audio.createGain(), at=audio.currentTime+i*.085;
@@ -91,103 +86,199 @@
       segment.className=status==="passed"?"done":status==="guided"?"guided":n===index?"current":"";
       return segment;
     }));
-    $("level").textContent="Challenge "+(index+1)+" of "+levels.length;
+    $("level").textContent=(index+1)+" / "+levels.length+"  ·  "+(record.review?"Review · ":"")+stages[stage];
   }
-  function openLevel(n) {
-    if (running) return;
+  function openLevel(n,review=false) {
+    if(running)return;
     $("panel").close();
     index=n;
+    mission=missions[n];
     const goal=levels[n];
-    level=goal.phases[n===8?"prove":"apply"];
-    puzzle=builder.catalog[goal.id+":apply"] || extra[n];
-    record=records[n] ||= {answers:[],draft:"",typed:!puzzle};
-    if(puzzle) {
-      record.answers=builder.clean(puzzle,record.answers);
-      if(record.status && !record.typed)record.answers.fill(null);
+    prediction=window.BioPythonDiscovery.catalog[goal.id];
+    puzzle=builder.catalog[goal.id+":apply"]||extra[n];
+    record=records[n] ||= {};
+    record.drafts ||= {5:record.draft||""};
+    record.helped ??= !!record.assisted;
+    if(puzzle)record.answers=builder.clean(puzzle,record.answers);
+    record.stage ??= n>=7 || record.typed || record.status ? 5 : record.answers.some(Boolean)?1:0;
+    if(review){
+      record.review=true;
+      record.helped=false;
+      record.missed=false;
+      record.attempts=0;
+      record.stage=n<7?6:5;
+      record.drafts[record.stage]="";
+      delete record.win;
     }
     $("finish").hidden=true;
     $("play").hidden=false;
-    $("title").textContent=titles[n];
-    $("target").textContent=targets[n];
+    enter(record.stage);
+  }
+  function enter(next){
+    $("panel").close();
+    if(record.stage!==next){
+      delete record.win;
+      record.attempts=0;
+    }
+    record.stage=stage=next;
+    level=exercise(levels[index],index,stage,record.review);
+    state=record.win?"pass":"play";
+    $("title").textContent=level.title;
+    $("target-label").textContent=stage===0?"Look at this":"Target";
+    $("target").textContent=stage===0?prediction.stimulus:level.target;
     $("inputs").replaceChildren();
-    for(const [name,value] of Object.entries(level.preview_inputs)){
+    if(stage!==0)for(const [name,value] of Object.entries(level.cases[0].inputs)){
       const line=document.createElement("span"), val=document.createElement("b");
-      val.textContent=JSON.stringify(value);
+      val.textContent=literal(value);
       line.append(name+" = ",val);
       $("inputs").append(line);
     }
-    $("code").value=record.draft;
-    state="play";
+    $("code").value=record.drafts[stage]??(stage===4?mission.broken:"");
+    $("code").placeholder=stage===3?"Type the missing part":"Write Python here…";
+    $("code").setAttribute("aria-label",stage===3?"Missing part":"Your Python code");
+    $("code").rows=stage===3?1:index>=7?7:4;
+    $("code").classList.toggle("short",stage===3);
+    if(record.win)paintFeedback(record.win,true);
     save();render();
     $("title").focus({preventScroll:true});
     window.scrollTo(0,0);
   }
-  function render() {
+  function choice(value,handler){
+    const button=actionButton($("choices"),value,handler);
+    button.dataset.key="ABC"[$("choices").childElementCount-1];
+    button.disabled=running;
+  }
+  function blank(code){
+    $("program").replaceChildren();
+    code.split("___").forEach((part,i)=>{
+      if(i){
+        const mark=document.createElement("mark");
+        mark.textContent=i===1?"?":"…";
+        $("program").append(mark);
+      }
+      $("program").append(part);
+    });
+  }
+  function guidedStep(){
+    const step=record.answers.indexOf(null);
+    const assembled=builder.assemble(puzzle,record.answers,true);
+    const lines=assembled.split("\n");
+    blank(step<0?assembled:lines.slice(0,lines.findIndex(line=>line.includes("___"))+1).join("\n"));
+    if(step<0){$("prompt").textContent="Ready to run?";return;}
+    $("prompt").textContent=index===0?(step===0?"Which expression builds this label?":"Which function displays the label?"):puzzle.slots[step].question;
+    $("action").hidden=true;
+    builder.options(puzzle,step,levels[index].id).forEach(value=>choice(value,()=>{
+      if(value!==puzzle.slots[step].answer)return retry(tips[index][step]);
+      record.answers[step]=value;
+      state="play";save();render();
+      $("prompt").focus({preventScroll:true});
+    }));
+  }
+  function arrange(){
+    const step=record.placed||0, lines=mission.order;
+    $("program").textContent=lines.slice(0,step).join("\n")||"1. …";
+    $("prompt").textContent=step===lines.length?"Ready to run?":mission.arrange||"Tap each line in the order it should run.";
+    if(step===lines.length)return;
+    $("action").hidden=true;
+    const order=index%2?[1,2,0]:[2,0,1];
+    order.filter(i=>i>=step).forEach(i=>choice(lines[i],()=>{
+      if(i!==step)return retry(mission.why);
+      record.placed=step+1;
+      state="play";save();render();
+      $("prompt").focus({preventScroll:true});
+    }));
+  }
+  function render(){
     updateProgress();
     drawBuddy(state==="pass");
     $("feedback").hidden=state==="play";
     $("mission").hidden=state==="pass";
-    $("help").hidden=state==="pass" || running;
-    $("action").hidden=false;
-    $("action").disabled=running;
     $("map").disabled=running;
     $("choices").replaceChildren();
-    if (state==="pass") {
-      $("action").textContent=index===8?"See results →":"Next challenge →";
+    $("action").disabled=running;
+    $("action").hidden=false;
+    $("guide").hidden=true;
+    $("help").hidden=state==="pass"||running;
+    if(state==="pass"){
+      const next=record.win.next;
+      $("action").textContent=next===null?(index===8?"See results →":"Next challenge →"):
+        ({1:"Build with taps →",2:"Arrange lines →",3:"Fill the gap →",4:"Fix a bug →",5:"Write code →",6:"Try new data →"})[next];
+      $("guide").hidden=!(stage===0 && next===5);
       return;
     }
-    $("code").hidden=!record.typed;
+    $("code").hidden=stage<3;
     $("code").readOnly=running;
-    $("program").hidden=record.typed;
+    $("program").hidden=stage===0 || stage>=4;
     $("action").textContent=running?"Checking with Python…":"Run & check";
-    if(record.typed){
-      $("prompt").textContent=index===0?"Build the label in report and print it.":level.description;
-      return;
-    }
-    const step=record.answers.indexOf(null);
-    const assembled=builder.assemble(puzzle,record.answers,true);
-    $("program").replaceChildren();
-    const visibleCode=step<0 ? assembled : assembled.split("\n").slice(0,assembled.split("\n").findIndex(line=>line.includes("___"))+1).join("\n");
-    const parts=visibleCode.split("___");
-    parts.forEach((part,i)=>{
-      if(i) {
-        const blank=document.createElement("mark");
-        blank.textContent=i===1?"?":"…";
-        $("program").append(blank);
+    if(stage===0){
+      $("action").hidden=true;
+      $("prompt").textContent=prediction.prompt;
+      prediction.choices.forEach((value,i)=>choice(value,()=>{
+        if(i!==prediction.correct)return retry(prediction.feedback[i]);
+        const skip=!record.missed && !record.helped;
+        win("✓ Correct!",prediction.feedback[i],skip?5:1);
+      }));
+    }else if(stage===1)guidedStep();
+    else if(stage===2)arrange();
+    else if(stage===3){
+      blank(mission.gap);
+      $("prompt").textContent="What goes in the gap?";
+    }else{
+      $("prompt").textContent=stage===4?mission.bug:level.prompt;
+      if(stage===5 && puzzle && record.attempts>=2 && !running){
+        $("guide").hidden=false;
+        $("help").hidden=true;
       }
-      $("program").append(part);
-    });
-    if(step<0){
-      $("prompt").textContent="Ready to run?";
-      
-      return;
     }
-    $("prompt").textContent=index===0?(step===0?"Which expression builds this label?":"Which function displays the label?"):puzzle.slots[step].question;
-    $("action").hidden=true;
-    builder.options(puzzle,step,levels[index].id).forEach((value,i)=>{
-      const choice=actionButton($("choices"),value,()=>{
-        if(value!==puzzle.slots[step].answer){
-          record.assisted=true;
-          feedback("Try again",tips[index][step],false);
-          save();render();
-          $("feedback").scrollIntoView({block:"nearest"});
-          return;
-        }
-        record.answers[step]=value;
-        state="play";save();render();
-        $("prompt").focus({preventScroll:true});
-      });
-      choice.dataset.key="ABC"[i];
-    });
   }
-  function feedback(title,reason,pass,printed=""){
-    state=pass?"pass":"retry";
+  function paintFeedback(info,pass){
     $("feedback").className=pass?"pass":"retry";
-    $("verdict").textContent=title;
-    $("reason").textContent=reason;
-    $("output").hidden=!printed;
-    $("output").textContent=printed;
-    chime(pass);
+    $("verdict").textContent=info.title;
+    $("reason").textContent=info.reason;
+    $("output").hidden=!info.printed;
+    $("output").textContent=info.printed||"";
+    const art=$("result-art");
+    art.replaceChildren();art.hidden=true;
+    if(!pass || stage===0)return;
+    const v=level.cases[0].inputs;
+    const count=index===6 && stage===6?(v.baseline+v.adjustment)/v.scale:
+      v.fields??v.field_count??v.field_total??v.observed??v.count;
+    const length=index===2?(stage===6?v.displacement_pixels/v.calibration_px_per_um:v.segment_pixels/v.scale_px_per_um):
+      v.pixels?v.pixels/v.pixels_per_um:null;
+    const name=v.specimen??v.specimen_id??v.sample??v.plate_id??v.record_id??v.condition;
+    art.hidden=false;
+    if(length){
+      const bar=document.createElement("i");
+      bar.className="ruler";
+      bar.style.width=Math.min(100,length*3)+"%";
+      art.append(length+" µm",bar);
+    }else if(Number.isInteger(count)){
+      const dots=document.createElement("div");
+      dots.className="dots";
+      dots.setAttribute("aria-hidden","true");
+      for(let j=0;j<Math.min(count,24);j++)dots.append(document.createElement("i"));
+      art.append(index===6?level.target:(name+" · "+count+(v.observed!==undefined?" observations":" fields")),dots);
+    }else art.append(level.target);
+  }
+  function showFeedback(info,pass){
+    state=pass?"pass":"retry";
+    paintFeedback(info,pass);
+    save();render();chime(pass);
+    if(pass){
+      window.scrollTo(0,0);
+      $("action").focus({preventScroll:true});
+    }else $("feedback").scrollIntoView({block:"nearest"});
+  }
+  function retry(reason,printed="",count=true){
+    if(count){
+      record.missed=true;
+      record.attempts=(record.attempts||0)+1;
+    }
+    showFeedback({title:count?"Almost there":"Try again",reason,printed},false);
+  }
+  function win(title,reason,next,printed=""){
+    record.win={title,reason,next,printed};
+    showFeedback(record.win,true);
   }
   function runPython(code) {
     return new Promise((resolve,reject)=>{
@@ -207,50 +298,37 @@
           clearTimeout(timer);
           resolve(data.results);
         };
-        worker.postMessage({id,type:"check",code,cases:level.public_checks});
+        worker.postMessage({id,type:"check",code,cases:level.cases});
       } catch {fail();}
     });
   }
-  async function check() {
-    const code=record.typed?record.draft:builder.assemble(puzzle,record.answers);
-    if(!code?.trim()){feedback("Your turn","Type your Python code first.",false);render();return;}
+  async function check(){
+    let code=$("code").value;
+    if(stage===1)code=builder.assemble(puzzle,record.answers);
+    if(stage===2)code=mission.order.join("\n");
+    if(!code?.trim())return retry("Type your Python first.","",false);
+    if(stage===3)code=mission.gap.replace("___",()=>code.trim());
     $("code").blur();
     running=true;state="play";render();
     try{
       const results=await runPython(code);
-      const bad=results.findIndex(item=>item.traceback || item.checks.some(c=>!c.passed));
-      if(bad>=0){
-        const result=results[bad], printed=result.stdout.trim();
-        const error=result.traceback?.trim().split("\n").pop();
-        const variable=result.checks.find(c=>!c.passed)?.error?.match(/NameError: name '(\w+)'/)?.[1];
-        let message=error || (bad>0?"The example worked. Use the supplied variables so your code also works on a different specimen.":level.practice_feedback?.check || hints[index]);
-        if(variable)message=(printed?"You printed “"+printed.slice(0,90)+"”. ":"")+"Store the result in "+variable+" and try again.";
-        if(index===0 && printed==="N2_P03 : 6" && variable==="report")message="You printed the ID and count. Build report with the colon next to the ID and add the word fields.";
-        feedback("One more step",message,false);
-      }else if(results.length!==level.public_checks.length){
-        throw Error("The checks stopped early. Run again.");
+      const message=diagnose(index,level,results);
+      running=false;
+      const printed=results[0]?.stdout.trim().slice(0,240)||"";
+      if(message)return retry(message,printed);
+      const last=stage===6||index>=7;
+      const verified="Passed "+results.length+" input sets.";
+      if(last){
+        const independent=!record.helped;
+        record.status=independent?"passed":"guided";
+        schedule(record,Date.now(),independent && !record.missed);
+        const reason=stage===6?"Your code works with new data.":mission.success;
+        win(independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified,null,printed);
       }else{
-        const missingPrint=printNames[index] && results.some((result,i)=>{
-          const v=level.public_checks[i].inputs;
-          const expected=index===0?v.specimen+": "+v.fields+" fields":index===7?
-            [v.specimen_id,v.field_count+" fields",(v.width_pixels/v.pixels_per_um).toFixed(1)+" um","channel "+v.channel_name].join(" | "):
-            [v.record_id,v.field_total+" fields",Number.isInteger(v.span_px/v.px_per_um)?(v.span_px/v.px_per_um).toFixed(1)+" um":v.span_px/v.px_per_um+" um",v.stain].join(" / ");
-          return !result.stdout.split(/\r?\n/).includes(expected);
-        });
-        if(missingPrint){
-          feedback("Almost there","The stored value passed. Print "+printNames[index]+" to display it.",false);
-        }else{
-          const guided=record.assisted || !record.typed;
-          if(record.status!=="passed")record.status=guided?"guided":"passed";
-          feedback("✓ Correct!",(guided?"Guided practice":"Independent practice")+" · Passed "+results.length+" input sets.",true,results[0].stdout.trim().slice(0,240) || targets[index]);
-        }
+        const reason=stage===2?mission.why:stage===4?"Bug fixed. Now write your own version.":mission.success;
+        win("✓ Correct!",reason+" "+verified,stage+1,printed);
       }
-    }catch(error){feedback("Try again",error.message,false);}
-    finally{
-      running=false;save();render();
-      $("action").focus({preventScroll:true});
-      $("feedback").scrollIntoView({block:"center"});
-    }
+    }catch(error){running=false;retry(error.message,"",false);}
   }
   function sheet(title) {
     $("heading").textContent=title;
@@ -258,15 +336,31 @@
     if(!$("panel").open)$("panel").showModal();
     return $("options");
   }
+  function dueIndex(){
+    return levels.findIndex((g,n)=>records[n]?.due<=Date.now() && !(records[n].review && !records[n].win));
+  }
   function showMap(){
-    if(running || !levels)return;
+    if(running||!levels)return;
     const list=sheet("Python foundations");
-    titles.forEach((name,n)=>{
-      const status=records[n]?.status;
+    const time=document.createElement("div");
+    time.className="times";
+    list.append(time);
+    for(const value of [3,5,10]){
+      const button=actionButton(time,value+" min",()=>{
+        minutes=value;sessionStart=Date.now();save();$("panel").close();
+      });
+      button.setAttribute("aria-pressed",String(minutes===value));
+    }
+    const due=dueIndex();
+    if(due>=0)actionButton(list,"Review now · "+missions[due].title,()=>openLevel(due,true)).className="due";
+    missions.forEach((m,n)=>{
+      const r=records[n], status=r?.status;
       const badge=status==="passed"?"✓ ":status==="guided"?"✓ Guided · ":"";
-      const item=actionButton(list,(n+1)+". "+badge+name,()=>openLevel(n));
+      const item=actionButton(list,(n+1)+". "+badge+m.title,()=>openLevel(n,!!status && (r.stage===undefined || r.win?.next===null)));
       if(status)item.className=status==="guided"?"assisted":"passed";
+      if(n===index)item.setAttribute("aria-current","step");
     });
+    actionButton(list,"See results",()=>{$("panel").close();summary();});
   }
   function summary(){
     $("play").hidden=true;
@@ -281,18 +375,31 @@
     const next=levels.findIndex((g,n)=>!records[n]?.status);
     const review=levels.findIndex((g,n)=>records[n]?.status==="guided");
     if(next>=0)actionButton($("finish"),"Continue practice →",()=>openLevel(next));
-    else if(review>=0)actionButton($("finish"),"Try without hints →",()=>{
-      records[review]={answers:[],draft:records[review].draft,typed:true,status:"guided"};
-      openLevel(review);
-    });
+    else if(review>=0)actionButton($("finish"),"Try without hints →",()=>openLevel(review,true));
     else actionButton($("finish"),"Choose a challenge",showMap);
+    window.scrollTo(0,0);
+  }
+  function proceed(){
+    if(record.win.next!==null)return enter(record.win.next);
+    const n=levels.findIndex((g,i)=>i>index && !records[i]?.status);
+    if(n<0||index===8)return summary();
+    openLevel(n);
+  }
+  function advance(){
+    if(Date.now()-sessionStart < minutes*60000)return proceed();
+    const list=sheet(minutes+" minutes done");
+    const text=document.createElement("p");
+    text.textContent="A good place to pause. You can pick up here later.";
+    list.append(text);
+    actionButton(list,"Keep going →",()=>{$("panel").close();sessionStart=Date.now();proceed();});
+    actionButton(list,"Finish for now",()=>{$("panel").close();sessionStart=Date.now();summary();});
   }
   function positionActions(){
     const view=window.visualViewport;
     const inset=view && view.scale<=1.01 ? document.documentElement.clientHeight-view.height-view.offsetTop : 0;
-    const typing=document.activeElement===$("code") && inset>90;
+    const typing=document.activeElement===$("code");
     document.body.classList.toggle("typing",typing);
-    document.body.style.setProperty("--covered",typing ? Math.round(inset)+"px":"0px");
+    document.body.style.setProperty("--covered",typing ? Math.max(0,Math.round(inset))+"px":"0px");
   }
   window.visualViewport?.addEventListener("resize",positionActions);
   window.visualViewport?.addEventListener("scroll",positionActions);
@@ -302,39 +409,47 @@
     if(document.body.classList.contains("typing"))event.preventDefault();
   };
   $("code").oninput=()=>{
-    record.draft=$("code").value;
+    record.drafts[stage]=$("code").value;
     if(state==="retry"){state="play";$("feedback").hidden=true;}
     save();
   };
+  function guide(){
+    record.helped=true;
+    record.answers=builder.clean(puzzle,[]);
+    record.placed=0;
+    delete record.drafts[3];delete record.drafts[4];
+    enter(1);
+  }
+  $("guide").onclick=guide;
   $("help").onclick=()=>{
     const options=sheet("Need a hand?");
-    if(puzzle && !record.typed && record.answers.some(Boolean))actionButton(options,"Restart this puzzle",()=>{
-      record.answers=builder.clean(puzzle,[]);state="play";$("panel").close();save();render();
+    if(puzzle && (stage===0 || stage>=5))actionButton(options,"Guide me step by step",guide);
+    if(stage>=1 && stage<=4)actionButton(options,"Restart this step",()=>{
+      if(stage===1)record.answers=builder.clean(puzzle,[]);
+      if(stage===2)record.placed=0;
+      delete record.drafts[stage];enter(stage);
     });
     actionButton(options,"Give me a hint",()=>{
-      record.assisted=true;save();
-      const p=document.createElement("p");p.textContent=hints[index];
+      record.helped=true;save();
+      const p=document.createElement("p");
+      p.textContent=stage===2?mission.why:stage===0?prediction.feedback[prediction.correct]:stage===3?
+        "Try “"+mission.word+"” in the gap. "+level.hint:level.hint;
       options.replaceChildren(p);
       actionButton(options,"Back to challenge",()=>$("panel").close());
     });
-    if(index!==8)actionButton(options,"▶ Watch chapter example",()=>{
+    actionButton(options,"▶ Watch chapter example",()=>{
       $("panel").close();
-      record.assisted=true;save();
+      record.helped=true;save();
       const player=window.BioPythonExamples;
       if(player?.list().length)player.open(player.list()[0].id,$("help"));
-      else {feedback("Video unavailable",hints[index],false);render();}
+      else retry("Example unavailable. "+level.hint,"",false);
     });
-    if(puzzle)actionButton(options,record.typed?"Build with taps":"Write my own code",()=>{
-      if(!record.typed && record.answers.some(Boolean))record.assisted=true;
-      record.typed=!record.typed;
-      $("panel").close();state="play";save();render();
-      if(record.typed)$("code").focus();
-    });
+    if(stage<5)actionButton(options,"Write my own code",()=>enter(5));
     if(index<8)actionButton(options,"Skip for now",()=>openLevel(index+1));
   };
   $("action").onclick=()=>{
     if(running)return;
-    if(state==="pass")index===8?summary():openLevel(index+1);
+    if(state==="pass")advance();
     else check();
   };
   $("map").onclick=showMap;
@@ -353,6 +468,10 @@
       const chapter=await response.json();
       levels=[...chapter.goals,chapter.capstone,chapter.review];
       openLevel(Number.isInteger(saved.index) && levels[saved.index]?saved.index:0);
+      if(dueIndex()>=0){
+        $("map").classList.add("ready");
+        $("map").setAttribute("aria-label","Challenge map · Review due");
+      }
     }catch{
       $("title").textContent="Couldn’t load the chapter";
       $("reload").hidden=false;

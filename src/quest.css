@@ -78,3 +78,30 @@ main h2 {font-size:1.1rem;letter-spacing:-.015em;margin:21px 0 11px;line-height:
 .typing main {padding-bottom:calc(var(--covered) + 82px)}
 .typing #actions {position:fixed;inset:auto 0 var(--covered);padding:10px 16px;max-width:570px;margin:auto;z-index:3}
 #code {scroll-margin-bottom:90px}
+
+#code.short {min-height:54px;resize:none}
+#code::placeholder {color:#8e9fbd}
+#actions {z-index:2;gap:8px}
+#action,#guide {padding-inline:10px}
+#guide {color:var(--lilac)}
+#feedback {scroll-margin-bottom:96px}
+#level {line-height:1.55}
+#map {position:relative}
+#map.ready::after {content:"";position:absolute;top:7px;right:5px;width:8px;height:8px;background:var(--gold);border-radius:50%}
+#options [aria-current] {border-color:var(--green)}
+.times {display:flex;gap:8px;margin-bottom:6px}
+#options .times button {text-align:center;flex:1;padding:8px;white-space:nowrap}
+.times button[aria-pressed=true] {border-color:var(--green);color:var(--green);background:#123436}
+#options .due {color:var(--gold);border-color:#95764c}
+#result-art {margin-top:16px;padding:13px 16px;border:1px solid #296560;border-radius:12px;background:#082524;overflow-wrap:anywhere;font:600 16px/1.45 var(--mono)}
+.dots {display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.dots i {width:13px;height:13px;border-radius:50%;background:var(--green);box-shadow:0 0 10px #58f1cd66,inset -2px -3px #23b198}
+.ruler {display:block;margin-top:8px;height:14px;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 10%);border-right:2px solid;border-bottom:3px solid;transform-origin:left}
+@media(prefers-reduced-motion:no-preference){
+  #game:has(#feedback.pass:not([hidden])) #buddy {animation:jump .52s ease-out}
+  .dots i,.ruler {animation:grow .4s ease-out}
+  @keyframes jump {40%{transform:translateY(-13px) rotate(9deg)}75%{transform:translateY(2px) rotate(-5deg)}}
+  @keyframes grow {from{transform:scale(.05)}}
+}
+@media(max-width:420px){.example {padding:13px 14px}#target{font-size:15px}#inputs span{max-width:100%}#choices button{padding:10px;gap:8px}#actions {margin-top:12px}}
+@media(max-height:520px){.typing #code:not(.short){min-height:100px;height:114px}}
