@@ -16,6 +16,13 @@
   indexTutorials();
   const assets = new Map(Array.from($("chapter-tutorial-assets")?.content.querySelectorAll("script[src]") || [],
     node => [node.getAttribute("src").split("/").pop(), node.getAttribute("src")]));
+  if(!assets.size && window.BioPythonCourseCatalog){
+    const files=window.BioPythonCourseCatalog.ids.map(id=>id.toLowerCase()+"-data.js");
+    for(const file of [...files,"learning-illustrations.js","microscopy-storyboard.js","imaging-illustrations.js",
+      "sequence-illustrations.js","ml-illustrations.js","advanced-illustrations.js"]){
+      assets.set(file,"./src/tutorials/"+file);
+    }
+  }
   const requests = new Map();
   function loadAsset(name){
     if (!requests.has(name)) {
@@ -389,5 +396,11 @@
   if(hasSpeech){loadVoices();window.speechSynthesis.addEventListener?.("voiceschanged",loadVoices);}
   else loadVoices();
   document.addEventListener("bps:lesson-change",sync);
-  window.BioPythonExamples=Object.freeze({open:openTutorial,list:()=>Array.from(library.values()).map(t=>({id:t.id,goals:[...t.goals]}))});
+  window.BioPythonExamples=Object.freeze({open:openTutorial,async openChapter(chapterId,trigger){
+    await sync({detail:{chapterId,goalIndex:0,phase:"learn"}});
+    const id=chapterTutorials.get(chapterId)?.id;
+    if(!id)return false;
+    openTutorial(id,trigger);
+    return true;
+  },list:()=>Array.from(library.values()).map(t=>({id:t.id,goals:[...t.goals]}))});
 })();

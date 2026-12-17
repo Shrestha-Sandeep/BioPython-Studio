@@ -13,6 +13,7 @@
   <script defer src="./src/tutorials/p01-data.js"></script>
   <script defer src="./src/tutorials/learning-illustrations.js"></script>
   <script defer src="./src/tutorials/microscopy-storyboard.js"></script>
+  <script defer src="./src/course-catalog.js"></script>
   <script defer src="./src/tutorials/p01-viewer.js"></script>
   <script defer src="./src/arcade-discovery.js"></script>
   <script defer src="./src/quest-steps.js"></script>
@@ -23,7 +24,7 @@
   <main>
     <header>
       <button id="map" aria-label="Challenge map" title="Challenge map"><span></span><span></span><span></span></button>
-      <div class="brand">BioPython <strong>ARCADE</strong></div>
+      <button id="chapters" type="button">Chapters</button>
       <button id="sound" aria-label="Sound" title="Sound" aria-pressed="false">Sound off</button>
     </header>
     <nav class="arcade-switch" aria-label="Arcade modes">
@@ -46,12 +47,15 @@
           <h2 id="prompt" tabindex="-1"></h2>
           <pre id="program"></pre>
           <textarea id="code" hidden aria-label="Your Python code" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"></textarea>
+          <details id="quest-upload" hidden><summary>Use local image files</summary>
+            <label>Images <input id="quest-files" type="file" accept=".tif,.tiff,.ome.tif,.ome.tiff,image/*" multiple></label>
+          </details>
           <div id="choices"></div>
         </div>
         <section id="feedback" aria-live="polite" hidden>
           <h2 id="verdict"></h2><p id="reason"></p>
           <div id="result-art" hidden></div>
-          <pre id="output" hidden></pre>
+          <pre id="output" hidden></pre><div id="quest-figures"></div>
         </section>
         <div id="actions"><button id="help">Help</button><button id="guide" hidden>Guide me</button><button id="action" hidden>Run &amp; check</button></div>
       </div>

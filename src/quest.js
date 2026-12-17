@@ -23,7 +23,17 @@
   const saveKey = "biopython.quest.preview.1";
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(saveKey)) || {}; } catch {}
-  const records = saved.records || {};
+  const catalog=window.BioPythonCourseCatalog;
+  const requested=new URLSearchParams(location.search).get("chapter");
+  const chapterId=catalog.ids.includes(requested)?requested:"P01";
+  const custom=chapterId==="P01";
+  const chapterSaveKey=custom?saveKey:saveKey+"."+chapterId;
+  if(!custom) {
+    try { saved=JSON.parse(localStorage.getItem(chapterSaveKey))||{}; } catch { saved={}; }
+  }
+  const records=saved.records||{};
+  let chapterTitle=catalog.titles[chapterId];
+  const titleAt=n=>custom?missions[n].title:levels[n].title;
   let sound = !!saved.sound;
   let index=0, levels, level, puzzle, record, state, audio, worker, running=false, seq=0;
   let stage, mission, prediction;
@@ -34,7 +44,7 @@
     else if(hiddenAt){sessionStart+=Date.now()-hiddenAt;hiddenAt=0;}
   });
   function save() {
-    try { localStorage.setItem(saveKey,JSON.stringify({records,index,sound,minutes})); }
+    try { localStorage.setItem(chapterSaveKey,JSON.stringify({records,index,sound,minutes})); }
     catch { $("storage-warning").hidden=false; }
   }
   function chime(success) {
@@ -89,27 +99,27 @@
     const due=dueIndex()>=0;
     $("map").classList.toggle("ready",due);
     $("map").setAttribute("aria-label",due?"Challenge map · Review due":"Challenge map");
-    $("level").textContent=(index+1)+" / "+levels.length+"  ·  "+(record.review?"Review · ":"")+stages[stage];
+    $("level").textContent=(index+1)+" / "+levels.length+"  ·  "+(record.review?"Review · ":"")+(stage===7?"Example":stages[stage]);
   }
   function openLevel(n,review=false) {
     if(running)return;
     $("panel").close();
     index=n;
-    mission=missions[n];
+    mission=custom?missions[n]:null;
     const goal=levels[n];
-    prediction=window.BioPythonDiscovery.catalog[goal.id];
-    puzzle=builder.catalog[goal.id+":apply"]||extra[n];
+    prediction=custom?window.BioPythonDiscovery.catalog[goal.id]:null;
+    puzzle=custom?(builder.catalog[goal.id+":apply"]||extra[n]):null;
     record=records[n] ||= {};
     record.drafts ||= {5:record.draft||""};
     record.helped ??= !!record.assisted;
     if(puzzle)record.answers=builder.clean(puzzle,record.answers);
-    record.stage ??= n>=7 || record.typed || record.status ? 5 : record.answers.some(Boolean)?1:0;
+    record.stage ??= !custom ? 7 : n>=7 || record.typed || record.status ? 5 : record.answers.some(Boolean)?1:0;
     if(review){
       record.review=true;
       record.helped=false;
       record.missed=false;
       record.attempts=0;
-      record.stage=n<7?6:5;
+      record.stage=custom?(n<7?6:5):(goal.phases.prove?.public_checks?.length?6:5);
       record.drafts[record.stage]="";
       delete record.win;
     }
@@ -125,19 +135,38 @@
     }
     if(next>=1 && next<=4)record.helped=true;
     record.stage=stage=next;
-    level=exercise(levels[index],index,stage,record.review);
+    const goal=levels[index];
+    if(custom)level=exercise(goal,index,stage,record.review);
+    else {
+      const phase=stage===7?"learn":stage===6||!goal.phases.apply?.public_checks?.length?"prove":"apply";
+      const task=goal.phases[phase]||{};
+      level={
+        phase, title:goal.title,
+        prompt:stage===7?(goal.worked_example?.predict||task.description||"Run the example and inspect the result."):task.description,
+        target:stage===7?goal.why:"",
+        starter:stage===7?(task.starter_code||goal.worked_example?.code||""):task.starter_code||"",
+        inputs:task.preview_inputs||{},
+        cases:stage===7?[]:task.public_checks||[],
+        hint:goal.hints?.[phase]?.[0]||task.practice_feedback?.check||goal.why||"Compare your result with the task."
+      };
+    }
+    $("quest-figures").replaceChildren();
+    $("quest-upload").hidden=custom||!["I","A"].includes(chapterId[0]);
     state=record.win?"pass":"play";
     $("title").textContent=level.title;
     $("target-label").textContent=stage===0?"Look at this":"Target";
-    $("target").textContent=stage===0?prediction.stimulus:level.target;
+    $("target").textContent=stage===0?prediction.stimulus:level.target||"";
     $("inputs").replaceChildren();
-    if(stage!==0)for(const [name,value] of Object.entries(level.cases[0].inputs)){
+    if(stage!==0)for(const [name,value] of Object.entries(custom?level.cases[0].inputs:level.inputs)){
       const line=document.createElement("span"), val=document.createElement("b");
       val.textContent=literal(value);
       line.append(name+" = ",val);
       $("inputs").append(line);
     }
-    $("code").value=record.drafts[stage]??(stage===4?mission.broken:"");
+    $("example").hidden=!$("target").textContent && !$("inputs").childElementCount;
+    $("target-label").hidden=!$("target").textContent;
+    if(!custom)$("target-label").textContent="Why it matters";
+    $("code").value=record.drafts[stage]??(stage===4?mission.broken:level.starter||"");
     $("code").placeholder=stage===3?"Type the missing part":"Write Python here…";
     $("code").setAttribute("aria-label",stage===3?"Missing part":"Your Python code");
     $("code").rows=stage===3?1:index>=7?7:4;
@@ -198,6 +227,7 @@
     $("feedback").hidden=state==="play";
     $("mission").hidden=state==="pass";
     $("map").disabled=running;
+    $("chapters").disabled=running;
     $("choices").replaceChildren();
     $("action").disabled=running;
     $("action").hidden=false;
@@ -214,7 +244,7 @@
     $("code").hidden=stage<3;
     $("code").readOnly=running;
     $("program").hidden=stage===0 || stage>=4;
-    $("action").textContent=running?"Checking with Python…":"Run & check";
+    $("action").textContent=running?"Running Python…":level.cases.length?"Run & check":stage===7?"Run example":"Run Python";
     if(stage===0){
       $("action").hidden=true;
       $("prompt").textContent=prediction.prompt;
@@ -244,7 +274,7 @@
     $("output").textContent=info.printed||"";
     const art=$("result-art");
     art.replaceChildren();art.hidden=true;
-    if(!pass || stage===0)return;
+    if(!pass || stage===0 || !custom)return;
     const v=level.cases[0].inputs;
     const count=index===6?(stage===6?(v.baseline+v.adjustment)/v.scale:v.current_count*v.multiplier):
       v.fields??v.field_count??v.field_total??v.observed??v.count;
@@ -301,9 +331,13 @@
           if(data.id!==id)return;
           if(!data.ok)return fail();
           clearTimeout(timer);
-          resolve(data.results);
+          resolve(data.results||[data.result]);
         };
-        worker.postMessage({id,type:"check",code,cases:level.cases});
+        const fields=level.cases.length?{type:"check",cases:level.cases}:{type:"run",inputs:level.inputs};
+        const selected=$("quest-upload").hidden?[]:Array.from($("quest-files").files);
+        Promise.all(selected.map(async file=>({name:file.name,bytes:await file.arrayBuffer()}))).then(files=>{
+          if(worker)worker.postMessage({id,code,files,...fields},files.map(file=>file.bytes));
+        }).catch(fail);
       } catch {fail();}
     });
   }
@@ -319,19 +353,31 @@
       const results=await runPython(code);
       const message=diagnose(index,level,results);
       running=false;
-      const printed=results[0]?.stdout.trim().slice(0,240)||"";
+      const printed=results[0]?.stdout.trim().slice(0,custom?240:4000)||"";
+      $("quest-figures").replaceChildren();
       if(message)return retry(message,printed);
-      const last=stage===6||index>=7;
+      if(!level.cases.length){
+        if(results[0]?.traceback)return retry(results[0].traceback.trim().split("\n").pop(),printed);
+        win("Python ran",stage===7?(levels[index].prediction_answer||"Inspect the output, then try the exercise."):"Review the result against the task.",stage===7?5:null,printed);
+        for(const uri of results[0]?.figures||[]){
+          const img=document.createElement("img");
+          img.src=uri;
+          img.alt="Plot generated by your Python code";
+          $("quest-figures").append(img);
+        }
+        return;
+      }
+      const last=custom?(stage===6||index>=7):!(level.phase==="apply" && levels[index].phases.prove?.public_checks?.length);
       const verified="Passed "+results.length+" input sets.";
       if(last){
         const independent=!record.helped;
         if(record.status!=="passed")record.status=independent?"passed":"guided";
         const days=schedule(record,Date.now(),independent && !record.missed);
-        const reason=stage===6?"Your code works with new data.":mission.success;
+        const reason=stage===6?"Your code works with new data.":mission?.success||"Your solution passed.";
         win(independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified+(days===1?" Review tomorrow.":" Review in "+days+" days."),null,printed);
       }else{
-        const reason=stage===2?mission.why:stage===4?"Bug fixed. Now write your own version.":mission.success;
-        win("✓ Correct!",reason+" "+verified,stage+1,printed);
+        const reason=!custom?"Your solution passed. Try the follow-up exercise.":stage===2?mission.why:stage===4?"Bug fixed. Now write your own version.":mission.success;
+        win("✓ Correct!",reason+" "+verified,custom?stage+1:6,printed);
       }
     }catch(error){running=false;retry(error.message,"",false);}
   }
@@ -344,9 +390,29 @@
   function dueIndex(){
     return levels.findIndex((g,n)=>records[n]?.due<=Date.now() && !(records[n].review && !records[n].win));
   }
+  function showChapters(){
+    const list=sheet("Choose a chapter");
+    const names=["Python foundations","Microscopy and image analysis","Sequence analysis","Machine learning","Advanced research"];
+    catalog.groups.forEach((ids,i)=>{
+      const group=document.createElement("details");
+      group.open=ids.includes(chapterId);
+      const label=document.createElement("summary");
+      label.textContent=names[i];
+      group.append(label);
+      for(const id of ids){
+        const link=document.createElement("a");
+        link.href="./p01-arcade.html?chapter="+id;
+        link.textContent=id+" · "+catalog.titles[id];
+        if(id===chapterId)link.setAttribute("aria-current","page");
+        group.append(link);
+      }
+      list.append(group);
+    });
+  }
   function showMap(){
     if(running||!levels)return;
-    const list=sheet("Python foundations");
+    const list=sheet(chapterTitle);
+    actionButton(list,"Choose a chapter →",showChapters);
     const caption=document.createElement("div");
     caption.className="caption";caption.textContent="Remind me to pause after";list.append(caption);
     const time=document.createElement("div");
@@ -359,11 +425,11 @@
       button.setAttribute("aria-pressed",String(minutes===value));
     }
     const due=dueIndex();
-    if(due>=0)actionButton(list,"Review now · "+missions[due].title,()=>openLevel(due,true)).className="due";
-    missions.forEach((m,n)=>{
+    if(due>=0)actionButton(list,"Review now · "+titleAt(due),()=>openLevel(due,true)).className="due";
+    levels.forEach((g,n)=>{
       const r=records[n], status=r?.status;
       const badge=status==="passed"?"✓ ":status==="guided"?"✓ Guided · ":"";
-      const item=actionButton(list,(n+1)+". "+badge+m.title,()=>openLevel(n,!!status && (r.stage===undefined || r.win?.next===null)));
+      const item=actionButton(list,(n+1)+". "+badge+titleAt(n),()=>openLevel(n,!!status && (r.stage===undefined || r.win?.next===null)));
       if(status)item.className=status==="guided"?"assisted":"passed";
       if(n===index)item.setAttribute("aria-current","step");
     });
@@ -374,7 +440,7 @@
     $("finish").hidden=false;
     const completed=levels.filter((g,n)=>records[n]?.status).length;
     const guided=levels.filter((g,n)=>records[n]?.status==="guided").length;
-    $("title").textContent=completed+" of 9 passed";
+    $("title").textContent=completed+" of "+levels.length+" passed";
     $("level").textContent="Chapter results";
     const line=document.createElement("p");
     line.textContent=(completed-guided)+" independent · "+guided+" guided";
@@ -384,12 +450,20 @@
     if(next>=0)actionButton($("finish"),"Continue practice →",()=>{openLevel(next);if(state==="pass")proceed();});
     else if(review>=0)actionButton($("finish"),"Try without hints →",()=>openLevel(review,true));
     else actionButton($("finish"),"Choose a challenge",showMap);
+    const nextChapter=catalog.ids[catalog.ids.indexOf(chapterId)+1];
+    if(nextChapter && completed===levels.length){
+      const link=document.createElement("a");
+      link.href="./p01-arcade.html?chapter="+nextChapter;
+      link.textContent="Next chapter · "+nextChapter+" →";
+      $("finish").append(link);
+    }
+    actionButton($("finish"),"Choose a chapter →",showChapters);
     window.scrollTo(0,0);
   }
   function proceed(){
     if(record.win.next!==null)return enter(record.win.next);
     const n=levels.findIndex((g,i)=>i>index && !records[i]?.status);
-    if(n<0||index===8)return summary();
+    if(n<0)return summary();
     openLevel(n);
   }
   function advance(){
@@ -444,15 +518,14 @@
       options.replaceChildren(p);
       actionButton(options,"Back to challenge",()=>$("panel").close());
     });
-    actionButton(options,"▶ Watch chapter example",()=>{
+    actionButton(options,"▶ Watch chapter example",async()=>{
       $("panel").close();
       record.helped=true;save();
       const player=window.BioPythonExamples;
-      if(player?.list().length)player.open(player.list()[0].id,$("help"));
-      else retry("Example unavailable. "+level.hint,"",false);
+      if(!await player?.openChapter(chapterId,$("help")))retry("Example unavailable. "+level.hint,"",false);
     });
-    if(stage<5)actionButton(options,"Write my own code",()=>enter(5));
-    if(index<8)actionButton(options,"Skip for now",()=>openLevel(index+1));
+    if(stage<5||stage===7)actionButton(options,"Write my own code",()=>enter(5));
+    if(index<levels.length-1)actionButton(options,"Skip for now",()=>openLevel(index+1));
   };
   $("action").onclick=()=>{
     if(running)return;
@@ -460,6 +533,7 @@
     else check();
   };
   $("map").onclick=showMap;
+  $("chapters").onclick=()=>{if(!running)showChapters();};
   $("close").onclick=()=>$("panel").close();
   function showSound(){
     $("sound").textContent=sound?"Sound on":"Sound off";
@@ -470,10 +544,11 @@
     drawBuddy(false);showSound();
     $("map").disabled=true;
     try{
-      const response=await fetch("./content/p01/lesson.json");
+      const response=await fetch("./content/"+chapterId.toLowerCase()+"/lesson.json");
       if(!response.ok)throw Error();
       const chapter=await response.json();
-      levels=[...chapter.goals,chapter.capstone,chapter.review];
+      chapterTitle=chapter.title||chapterTitle;
+      levels=[...chapter.goals,chapter.capstone,chapter.review].filter(goal=>goal?.phases);
       openLevel(Number.isInteger(saved.index) && levels[saved.index]?saved.index:0);
 
     }catch{

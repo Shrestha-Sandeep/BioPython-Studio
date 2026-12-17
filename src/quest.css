@@ -105,3 +105,9 @@ main h2 {font-size:1.1rem;letter-spacing:-.015em;margin:21px 0 11px;line-height:
 }
 @media(max-width:420px){.example {padding:13px 14px}#target{font-size:15px}#inputs span{max-width:100%}#choices button{padding:10px;gap:8px}#actions {margin-top:12px}}
 @media(max-height:520px){.typing #code:not(.short){min-height:100px;height:114px}}
+
+#options summary {cursor:pointer;padding:9px 4px;color:var(--green)}
+#options details a {display:block;padding:10px 12px;color:var(--text);border-radius:8px}
+#options details a[aria-current] {background:var(--surface2);color:var(--green)}
+#quest-figures img {max-width:100%;margin-top:12px;border-radius:8px}
+#inputs b {white-space:pre-wrap}

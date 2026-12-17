@@ -154,9 +154,9 @@
       if(error)return error;
       if(missing)return "Save the result in "+missing[1]+" using =. Printing alone won’t store it.";
       if(failed){
-        if(i>0 && n===3 && failed.expression?.includes("type_labels"))return "The types changed on another data row. Get the type of each input with type(value).__name__.";
+        if(i>0 && !task.phase && n===3 && failed.expression?.includes("type_labels"))return "The types changed on another data row. Get the type of each input with type(value).__name__.";
         if(i>0)return "The first example passed. Check this input too: "+Object.entries(fixture.inputs).map(([k,v])=>k+" = "+literal(v)).join(", ")+". Use the variables each time.";
-        if(failed.expression?.includes("type_name")||failed.expression?.includes("report_type"))return "The number passed. Save its type name as text using type(value).__name__.";
+        if(!task.phase && (failed.expression?.includes("type_name")||failed.expression?.includes("report_type")))return "The number passed. Save its type name as text using type(value).__name__.";
         if(/\{[a-zA-Z_]\w*\}/.test(item.stdout))return "Python printed the braces literally. Put f before the opening quote to insert the values.";
         if(task.print && /^(report |summary |report_line )/.test(failed.expression))return "Check the format. Match every space, separator and unit in the target.";
         return task.hint;
