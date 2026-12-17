@@ -20,6 +20,7 @@
   <script defer src="./src/course-teaching.js"></script>
   <script defer src="./src/course-adapter.js"></script>
   <link rel="stylesheet" href="./src/progressive-arcade.css">
+  <link rel="stylesheet" href="./src/arcade-switch.css">
   <script defer src="./src/arcade-discovery.js"></script>
   <script defer src="./src/arcade-missions.js"></script>
   <script defer src="./src/arcade-mission-player.js"></script>
@@ -111,8 +112,9 @@
       <div class="display-options-panel">
     <select id="exercise-skin" aria-label="Exercise skin" hidden>
       <option value="studio">Studio</option>
-      <option value="arcade">Arcade</option>
+      <option value="arcade">Arcade Classic</option>
     </select>
+    <a class="subtle-button" href="./p01-arcade.html">Specimen Quest</a>
     <button class="subtle-button" id="exercise-sound" type="button" aria-pressed="false" hidden>Sound off</button>
     <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Theme">☼</button>
       </div>
@@ -165,7 +167,7 @@
         <p id="phase-description">A concise explanation and a single task will appear when lessons are added.</p>
       </div>
       <section id="course-arcade" hidden aria-labelledby="course-arcade-title">
-        <div class="arcade-progress"><span class="arcade-name">Arcade</span><span id="course-arcade-position"></span></div>
+        <div class="arcade-progress"><span class="arcade-name">Arcade Classic</span><span id="course-arcade-position"></span></div>
         <progress id="arcade-track" aria-label="Challenge position"></progress>
         <h2 id="course-arcade-title" tabindex="-1"></h2>
         <p id="course-arcade-task"></p>

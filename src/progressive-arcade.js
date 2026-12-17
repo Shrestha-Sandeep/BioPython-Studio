@@ -16,11 +16,19 @@
  function savePace(){try{localStorage.setItem(paceKey,JSON.stringify(pace));}catch{}}
  function recordActivity(name){const id=goalKey+":"+name;if(!pace.done.includes(id)){pace.done.push(id);savePace();}}
  function phaseFor(step,g){return step==="transfer"?"prove":step==="practice"?(hasCheck(g,"apply")?"apply":"learn"):["discover","intro","concept","predict","reveal"].includes(step)?"learn":null;}
- const root=document.createElement("main");root.id="progressive-arcade";root.hidden=true;root.setAttribute("aria-label","BioPython Arcade");
+ const root=document.createElement("main");root.id="progressive-arcade";root.hidden=true;root.setAttribute("aria-label","Arcade Classic");
  const node=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n;};
- const header=node("header","pa-header"),head=node("div","pa-headline"),back=node("button","","←"),brand=node("div","pa-brand","BIOPYTHON / ARCADE"),position=node("span","pa-small"),topics=node("button","","Path"),studio=node("button","","Studio");
- back.setAttribute("aria-label","Previous step");head.append(back,brand,position,topics,studio);
- const progress=node("progress");progress.max=6;progress.setAttribute("aria-label","Interaction progress");header.append(head,progress);
+ const header=node("header","pa-header"),head=node("div","pa-headline"),back=node("button","","←"),position=node("span","pa-small"),topics=node("button","","Path"),studio=node("button","","Studio");
+ back.setAttribute("aria-label","Previous step");head.append(back,position,topics,studio);
+ const progress=node("progress");progress.max=6;progress.setAttribute("aria-label","Interaction progress");header.append(head);
+ const arcadeSwitch=node("nav","arcade-switch");
+ arcadeSwitch.setAttribute("aria-label","Arcade modes");
+ const classic=node("span","","Arcade Classic");
+ classic.setAttribute("aria-current","page");
+ const quest=node("a","","Specimen Quest");
+ quest.href="./p01-arcade.html";
+ arcadeSwitch.append(classic,quest);
+ header.append(arcadeSwitch,progress);
  const scroll=node("section","pa-scroll"),content=node("div","pa-content"),footer=node("footer","pa-footer");scroll.append(content);root.append(header,scroll,footer);document.body.append(root);
  const snapshot=()=>api()?.snapshot();
  const missionPlayer=()=>window.BioPythonMissionPlayer;

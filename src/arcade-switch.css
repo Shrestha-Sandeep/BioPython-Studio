@@ -1,0 +1,36 @@
+.arcade-switch {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.pa-header .arcade-switch {
+  margin: 8px 0 0;
+}
+.pa-headline .pa-small {
+  flex: 1;
+}
+.arcade-switch > * {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid var(--pa-line, var(--line));
+  border-radius: 9px;
+  color: var(--pa-ink, var(--text));
+  font: 650 14px/1.3 system-ui, sans-serif;
+  text-align: center;
+}
+.arcade-switch a {
+  text-decoration: none;
+}
+.arcade-switch a:hover,
+.arcade-switch a:focus-visible {
+  border-color: var(--pa-accent, var(--green));
+  text-decoration: underline;
+}
+.arcade-switch [aria-current] {
+  border-color: var(--pa-accent, var(--green));
+  color: var(--pa-accent, var(--green));
+  background: #64e3bb15;
+}

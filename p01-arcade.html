@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="theme-color" content="#090f20">
-  <title>Specimen Quest · BioPython Arcade</title>
+  <title>Specimen Quest · BioPython</title>
   <link rel="stylesheet" href="./src/tutorials/p01-viewer.css">
   <link rel="stylesheet" href="./src/tutorials/microscopy-storyboard.css">
   <link rel="stylesheet" href="./src/quest.css">
+  <link rel="stylesheet" href="./src/arcade-switch.css">
   <script defer src="./src/arcade-code-builder.js"></script>
   <script defer src="./src/tutorials/p01-data.js"></script>
   <script defer src="./src/tutorials/learning-illustrations.js"></script>
@@ -25,6 +26,10 @@
       <div class="brand">BioPython <strong>ARCADE</strong></div>
       <button id="sound" aria-label="Sound" title="Sound" aria-pressed="false">Sound off</button>
     </header>
+    <nav class="arcade-switch" aria-label="Arcade modes">
+      <a href="./?arcade=1">Arcade Classic</a>
+      <span aria-current="page">Specimen Quest</span>
+    </nav>
     <div id="progress" role="group" aria-label="Chapter progress"></div>
     <article id="game">
       <div class="intro">
