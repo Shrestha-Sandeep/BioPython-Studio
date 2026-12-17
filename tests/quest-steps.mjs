@@ -70,6 +70,7 @@ assert.equal(p.status,0,p.stderr || String(p.error));
 const results=JSON.parse(p.stdout);
 jobs.forEach(({i,stage,code,task,pass},j)=>{
   const error=diagnose(i,task,results[j]);
+  if(i===0 && stage===4 && !pass)assert.match(error,/opening quote/);
   assert.equal(!error,pass,JSON.stringify({i,stage,code,error}));
 });
 const r={};

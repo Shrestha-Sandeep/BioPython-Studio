@@ -90,16 +90,16 @@
       clue:"Use abs.__doc__ for the help text. abs(value) returns the distance from zero."
     },
     {
-      title:"Recount the fields",target:"18",
-      write:"Each group has current_count fields. Save the total for multiplier groups in current_total.",
+      title:"Count exophers",target:"18 exophers",
+      write:"In this simulation, each field has current_count exophers. Save the total across multiplier fields in current_total.",
       order:["per_group = current_count","current_total = per_group * multiplier","print(current_total)"],
       why:"Read the current count before multiplying it. Print the new total last.",
       gap:"current_total = current_count ___ multiplier",word:"*",
       broken:"current_total = 18",
       bug:"This always gives 18. Make it work for every group size.",
       hint:"Multiply the two input variables each time the code runs.",
-      success:"The program recalculates the total, including when a group has no fields.",
-      next:"Count exophers",goal:"10 exophers per field",
+      success:"The program recalculates the total, including when a field has no exophers.",
+      next:"Correct the count",goal:"10 exophers per field",
       task:"Correct the simulated exopher count by adding adjustment to baseline. Divide by the number of fields (scale). Save the mean in adjusted_value.",
       clue:"Put the sum in parentheses so both counts are divided by scale."
     },
@@ -123,6 +123,7 @@
     // Two chapter examples share identical types. A third checks real inspection.
     if(n===3 && transfer) cases.push({inputs:{count_value:3.5,fraction_value:1,qc_flag:"ok"},
       assertions:["type_labels == ['float','int','str']"]});
+    if(n===4 && transfer) cases.push({inputs:{pixels:33,pixels_per_um:2},assertions:["distance_um == 16.5"]});
     if(n===6 && transfer) cases.push({inputs:{baseline:5,adjustment:0,scale:2},assertions:["adjusted_value == 2.5"]});
     let target=transfer?m.goal:m.target;
     if(review && (transfer || n>=7)){
@@ -153,8 +154,10 @@
       if(error)return error;
       if(missing)return "Save the result in "+missing[1]+" using =. Printing alone won’t store it.";
       if(failed){
+        if(i>0 && n===3 && failed.expression?.includes("type_labels"))return "The types changed on another data row. Get the type of each input with type(value).__name__.";
         if(i>0)return "The first example passed. Check this input too: "+Object.entries(fixture.inputs).map(([k,v])=>k+" = "+literal(v)).join(", ")+". Use the variables each time.";
         if(failed.expression?.includes("type_name")||failed.expression?.includes("report_type"))return "The number passed. Save its type name as text using type(value).__name__.";
+        if(/\{[a-zA-Z_]\w*\}/.test(item.stdout))return "Python printed the braces literally. Put f before the opening quote to insert the values.";
         if(task.print && /^(report |summary |report_line )/.test(failed.expression))return "Check the format. Match every space, separator and unit in the target.";
         return task.hint;
       }
@@ -168,7 +171,9 @@
   }
   function schedule(record,now,independent){
     record.streak=independent ? Math.min((record.streak||0)+1,3) : 0;
-    record.due=now+[1,3,7,14][record.streak]*86400000;
+    const days=[1,3,7,14][record.streak];
+    record.due=now+days*86400000;
+    return days;
   }
   globalThis.QuestSteps={missions,stages,exercise,diagnose,schedule,literal};
 })();

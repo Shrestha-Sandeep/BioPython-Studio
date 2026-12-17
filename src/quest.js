@@ -10,7 +10,7 @@
     ["Choose the conversion that keeps the decimal part.", "The task needs the name of the type as text."],
     ["The input is plate_id. The underscore is part of the name."],
     ["The documentation is stored on the function.", "Count the characters in sample_id."],
-    ["Each unit contributes current_count fields. Multiply by the number of units."]
+    ["Multiply the count per field by the number of fields."]
   ];
   const slot = (question,answer,...others) => ({question,answer,options:[answer,...others]});
   const extra = {
@@ -86,6 +86,9 @@
       segment.className=status==="passed"?"done":status==="guided"?"guided":n===index?"current":"";
       return segment;
     }));
+    const due=dueIndex()>=0;
+    $("map").classList.toggle("ready",due);
+    $("map").setAttribute("aria-label",due?"Challenge map · Review due":"Challenge map");
     $("level").textContent=(index+1)+" / "+levels.length+"  ·  "+(record.review?"Review · ":"")+stages[stage];
   }
   function openLevel(n,review=false) {
@@ -120,6 +123,7 @@
       delete record.win;
       record.attempts=0;
     }
+    if(next>=1 && next<=4)record.helped=true;
     record.stage=stage=next;
     level=exercise(levels[index],index,stage,record.review);
     state=record.win?"pass":"play";
@@ -201,7 +205,8 @@
     $("help").hidden=state==="pass"||running;
     if(state==="pass"){
       const next=record.win.next;
-      $("action").textContent=next===null?(index===8?"See results →":"Next challenge →"):
+      const finished=!levels.some((g,n)=>n>index && !records[n]?.status);
+      $("action").textContent=next===null?(finished?"See results →":"Next challenge →"):
         ({1:"Build with taps →",2:"Arrange lines →",3:"Fill the gap →",4:"Fix a bug →",5:"Write code →",6:"Try new data →"})[next];
       $("guide").hidden=!(stage===0 && next===5);
       return;
@@ -225,7 +230,7 @@
       $("prompt").textContent="What goes in the gap?";
     }else{
       $("prompt").textContent=stage===4?mission.bug:level.prompt;
-      if(stage===5 && puzzle && record.attempts>=2 && !running){
+      if(stage>=5 && puzzle && record.attempts>=2 && !record.helped && !running){
         $("guide").hidden=false;
         $("help").hidden=true;
       }
@@ -241,7 +246,7 @@
     art.replaceChildren();art.hidden=true;
     if(!pass || stage===0)return;
     const v=level.cases[0].inputs;
-    const count=index===6 && stage===6?(v.baseline+v.adjustment)/v.scale:
+    const count=index===6?(stage===6?(v.baseline+v.adjustment)/v.scale:v.current_count*v.multiplier):
       v.fields??v.field_count??v.field_total??v.observed??v.count;
     const length=index===2?(stage===6?v.displacement_pixels/v.calibration_px_per_um:v.segment_pixels/v.scale_px_per_um):
       v.pixels?v.pixels/v.pixels_per_um:null;
@@ -320,10 +325,10 @@
       const verified="Passed "+results.length+" input sets.";
       if(last){
         const independent=!record.helped;
-        record.status=independent?"passed":"guided";
-        schedule(record,Date.now(),independent && !record.missed);
+        if(record.status!=="passed")record.status=independent?"passed":"guided";
+        const days=schedule(record,Date.now(),independent && !record.missed);
         const reason=stage===6?"Your code works with new data.":mission.success;
-        win(independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified,null,printed);
+        win(independent?"✓ Mission complete":"✓ Guided win",reason+" "+verified+(days===1?" Review tomorrow.":" Review in "+days+" days."),null,printed);
       }else{
         const reason=stage===2?mission.why:stage===4?"Bug fixed. Now write your own version.":mission.success;
         win("✓ Correct!",reason+" "+verified,stage+1,printed);
@@ -342,6 +347,8 @@
   function showMap(){
     if(running||!levels)return;
     const list=sheet("Python foundations");
+    const caption=document.createElement("div");
+    caption.className="caption";caption.textContent="Remind me to pause after";list.append(caption);
     const time=document.createElement("div");
     time.className="times";
     list.append(time);
@@ -372,9 +379,9 @@
     const line=document.createElement("p");
     line.textContent=(completed-guided)+" independent · "+guided+" guided";
     $("finish").replaceChildren(line);
-    const next=levels.findIndex((g,n)=>!records[n]?.status);
+    const next=!record.status?index:levels.findIndex((g,n)=>!records[n]?.status);
     const review=levels.findIndex((g,n)=>records[n]?.status==="guided");
-    if(next>=0)actionButton($("finish"),"Continue practice →",()=>openLevel(next));
+    if(next>=0)actionButton($("finish"),"Continue practice →",()=>{openLevel(next);if(state==="pass")proceed();});
     else if(review>=0)actionButton($("finish"),"Try without hints →",()=>openLevel(review,true));
     else actionButton($("finish"),"Choose a challenge",showMap);
     window.scrollTo(0,0);
@@ -468,10 +475,7 @@
       const chapter=await response.json();
       levels=[...chapter.goals,chapter.capstone,chapter.review];
       openLevel(Number.isInteger(saved.index) && levels[saved.index]?saved.index:0);
-      if(dueIndex()>=0){
-        $("map").classList.add("ready");
-        $("map").setAttribute("aria-label","Challenge map · Review due");
-      }
+
     }catch{
       $("title").textContent="Couldn’t load the chapter";
       $("reload").hidden=false;
