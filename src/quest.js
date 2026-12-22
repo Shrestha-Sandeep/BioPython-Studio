@@ -636,6 +636,15 @@
   $("guide").onclick=guide;
   $("help").onclick=()=>{
     const options=sheet("Need a hand?");
+    actionButton(options,"Ask AI",()=>{
+      $("panel").close();
+      window.BioPythonTutor.open({
+        title:level?.title,task:$("prompt").textContent,
+        code:$("code").hidden?"":$("code").value,
+        result:state==="play"?"":[$("reason").textContent,$("output").hidden?"":$("output").textContent].filter(Boolean).join("\n"),
+        failed:state==="retry",onHelp:()=>{record.helped=true;save();}
+      });
+    });
     if(puzzle && (stage===0 || stage>=5))actionButton(options,"Guide me step by step",guide);
     if(stage>=1 && stage<=4)actionButton(options,"Restart this step",()=>{
       if(stage===1)record.answers=builder.clean(puzzle,[]);

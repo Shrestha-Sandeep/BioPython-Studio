@@ -1,0 +1,20 @@
+.bps-tutor {
+  width:min(94vw,540px);max-height:88dvh;overflow:auto;padding:16px;
+  color:#f4f7ff;background:#121e35;border:1px solid #53688a;border-radius:14px;
+  font:16px/1.45 system-ui,sans-serif;box-sizing:border-box;
+}
+.bps-tutor::backdrop {background:#060c18b8}
+.bps-tutor .tutor-heading,.bps-tutor .tutor-actions,.bps-tutor .tutor-choices {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.bps-tutor .tutor-heading {justify-content:space-between}
+.bps-tutor h2,.bps-tutor p {margin:8px 0}
+.bps-tutor label {display:block;margin:10px 0}
+.bps-tutor :is(input:not([type=checkbox]),select,textarea) {
+  display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box;
+  background:#080f20;color:inherit;border:1px solid #53688a;border-radius:6px;font:inherit;
+}
+.bps-tutor textarea {resize:vertical;min-height:100px}
+.bps-tutor button {background:#1c3650;color:inherit;border:1px solid #6b81a4;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer;min-height:42px}
+.bps-tutor a {color:#81f1d8}
+.bps-tutor [data-answer] {white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 0}
+.bps-tutor [hidden] {display:none!important}
+#progressive-arcade .pa-ask-ai {padding:4px 8px;min-height:40px;font-size:14px}

@@ -60,6 +60,8 @@
     #progress { margin-top: 1.5rem; }
     #skills li { margin-bottom: .65rem; }
   </style>
+  <link rel="stylesheet" href="./src/ask-ai.css">
+  <script defer src="./src/ask-ai.js"></script>
 </head>
 <body data-theme="dark">
   <main>
@@ -89,6 +91,7 @@
         <button id="next" class="primary" type="button" hidden>Next skill</button>
       </div>
       <div class="actions support-actions">
+        <button id="exopher-ask-ai" type="button">Ask AI</button>
         <button id="nudge" type="button" aria-controls="nudge-text" aria-expanded="false">Hint</button>
         <button id="watch" type="button" aria-haspopup="dialog">▶ Watch chapter example</button>
         <button id="show-help" type="button" aria-controls="help" aria-expanded="false">Show me how</button>

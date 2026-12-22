@@ -29,7 +29,10 @@
  quest.href="./p01-arcade.html";
  const start=node("a","","Start here");
  start.href="./p01-arcade.html?start=1";
- arcadeSwitch.append(classic,quest,start);
+ const askAI=node("button","pa-ask-ai","Ask AI");
+ askAI.type="button";
+ askAI.onclick=()=>window.BioPythonTutor.open(window.BioPythonTutor.studio());
+ arcadeSwitch.append(classic,quest,start,askAI);
  header.append(arcadeSwitch,progress);
  const scroll=node("section","pa-scroll"),content=node("div","pa-content"),footer=node("footer","pa-footer");scroll.append(content);root.append(header,scroll,footer);document.body.append(root);
  const snapshot=()=>api()?.snapshot();
