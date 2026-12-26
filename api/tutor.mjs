@@ -17,14 +17,29 @@ export default async function handler(req,res) {
   const gatewayKey = process.env.AI_GATEWAY_API_KEY || (typeof oidc === "string" ? oidc : process.env.VERCEL_OIDC_TOKEN);
   const key = directKey || gatewayKey;
   const access = process.env.BIOPYTHON_TUTOR_ACCESS_CODE;
-  const enabled = Boolean(key && access && access.length >= 16 && access.length <= 256);
-  if (req.method === "GET") return res.status(200).json({enabled});
+  // This opt-in assumes Vercel Authentication protects ALL deployments.
+  // Never unlock a preview, a fork, or a request to an alternate hostname.
+  const privateMode = process.env.BIOPYTHON_PRIVATE_AI === "1" &&
+    process.env.VERCEL === "1" && process.env.VERCEL_ENV === "production" &&
+    req.headers.host === "biopython-two.vercel.app";
+  const codeMode = Boolean(access && access.length >= 16 && access.length <= 256);
+  const enabled = Boolean(key && (privateMode || codeMode));
+  if (req.method === "GET") return res.status(200).json({enabled,requiresCode:!privateMode});
   if (req.method !== "POST") {
     res.setHeader("Allow","GET, POST");
     return res.status(405).json({error:"Method not allowed."});
   }
   if (!enabled) return res.status(503).json({error:"The in-app tutor is not configured."});
-  if (!matches(req.headers["x-tutor-access"],access)) return res.status(401).json({error:"Check the tutor access code."});
+  if (privateMode) {
+    // Prevent cross-site pages from spending credits using the login cookie.
+    if (req.headers.origin !== "https://biopython-two.vercel.app" ||
+        (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin") ||
+        !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] || "")) {
+      return res.status(403).json({error:"Open BioPython directly to use the tutor."});
+    }
+  } else if (!matches(req.headers["x-tutor-access"],access)) {
+    return res.status(401).json({error:"Check the tutor access code."});
+  }
   const prompt = req.body?.prompt;
   if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 6500) {
     return res.status(400).json({error:"Enter a prompt of up to 6,500 characters."});
