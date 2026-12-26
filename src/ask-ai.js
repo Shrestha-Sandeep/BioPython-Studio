@@ -124,7 +124,7 @@
         const response=await fetch("./api/tutor",{signal:AbortSignal.timeout(4000)});
         if(response.ok && (await response.json()).enabled && current===visit){
           form.hidden=false;
-          get("[data-availability]").textContent="Only the text above is sent to OpenAI when you press Send. Review it for private data first.";
+          get("[data-availability]").textContent="Only the text above is sent to the AI provider when you press Send. Review it for private data first.";
         }
       } catch { /* The ChatGPT handoff stays available. */ }
     }
