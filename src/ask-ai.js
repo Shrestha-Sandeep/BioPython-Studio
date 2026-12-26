@@ -21,7 +21,7 @@
     </label>
     <p data-availability>Copy the text and paste it into ChatGPT. Review it for private data first.</p>
     <form data-native hidden>
-      <label>Tutor access code <input type="password" maxlength="256" autocomplete="off"></label>
+      <label data-access-code>Tutor access code <input type="password" maxlength="256" autocomplete="off"></label>
       <button type="submit">Send to AI</button>
     </form>
     <div class="tutor-actions">
@@ -35,7 +35,7 @@
   const mode=get("[data-mode]"),question=get("[data-question]"),prompt=get("[data-prompt]");
   const includeCode=get("[data-code]"),includeResult=get("[data-result]");
   const form=get("[data-native]"),answer=get("[data-answer]"),status=get("[data-status]");
-  let context={}, request, visit=0;
+  let context={}, request, visit=0, requiresCode=true;
   function rebuild() {
     prompt.value=[
       "Act as a BioPython Studio Python tutor. Explain in plain language and give one next step. Leave me to write the solution. Only the app's Run & check can verify my code.",
@@ -63,8 +63,8 @@
   };
   form.addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!prompt.value.trim() || !form.querySelector("input").value){
-      status.textContent="Enter the access code and a question.";return;
+    if(!prompt.value.trim() || (requiresCode && !form.querySelector("input").value)){
+      status.textContent=requiresCode?"Enter the access code and a question.":"Enter a question.";return;
     }
     const current=visit;
     request=new AbortController();
@@ -75,7 +75,7 @@
     try {
       const response=await fetch("./api/tutor",{
         method:"POST",
-        headers:{"Content-Type":"application/json","X-Tutor-Access":form.querySelector("input").value},
+        headers:{"Content-Type":"application/json",...(requiresCode?{"X-Tutor-Access":form.querySelector("input").value}:{})},
         body:JSON.stringify({prompt:prompt.value}),signal:request.signal
       });
       const result=await response.json();
@@ -117,12 +117,17 @@
       get("[data-result-row]").hidden=!next.result;
       status.textContent=answer.textContent="";
       answer.hidden=form.hidden=true;
+      requiresCode=true;
+      get("[data-access-code]").hidden=false;
       get("[data-availability]").textContent="Copy the text and paste it into ChatGPT. Review it for private data first.";
       rebuild();
       panel.showModal();
       try{
         const response=await fetch("./api/tutor",{signal:AbortSignal.timeout(4000)});
-        if(response.ok && (await response.json()).enabled && current===visit){
+        const availability=response.ok?await response.json():{};
+        if(availability.enabled && current===visit){
+          requiresCode=availability.requiresCode!==false;
+          get("[data-access-code]").hidden=!requiresCode;
           form.hidden=false;
           get("[data-availability]").textContent="Only the text above is sent to the AI provider when you press Send. Review it for private data first.";
         }
