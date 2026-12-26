@@ -11,7 +11,11 @@ function matches(provided, expected) {
 
 export default async function handler(req,res) {
   res.setHeader("Cache-Control","no-store");
-  const key = process.env.OPENAI_API_KEY;
+  const directKey = process.env.OPENAI_API_KEY;
+  // Vercel injects a short-lived OIDC token into the function request.
+  const oidc = process.env.VERCEL === "1" ? req.headers["x-vercel-oidc-token"] : undefined;
+  const gatewayKey = process.env.AI_GATEWAY_API_KEY || (typeof oidc === "string" ? oidc : process.env.VERCEL_OIDC_TOKEN);
+  const key = directKey || gatewayKey;
   const access = process.env.BIOPYTHON_TUTOR_ACCESS_CODE;
   const enabled = Boolean(key && access && access.length >= 16 && access.length <= 256);
   if (req.method === "GET") return res.status(200).json({enabled});
@@ -26,19 +30,28 @@ export default async function handler(req,res) {
     return res.status(400).json({error:"Enter a prompt of up to 6,500 characters."});
   }
   try {
-    const response = await fetch("https://api.openai.com/v1/responses",{
+    const body = directKey ? {
+      model:process.env.BIOPYTHON_TUTOR_MODEL || "gpt-4.1-mini",
+      instructions,input:prompt,store:false,max_output_tokens:350
+    } : {
+      model:process.env.BIOPYTHON_GATEWAY_MODEL || "openai/gpt-4.1-mini",
+      messages:[{role:"system",content:instructions},{role:"user",content:prompt}],
+      max_tokens:350,temperature:0.3
+    };
+    const response = await fetch(directKey ? "https://api.openai.com/v1/responses" : "https://ai-gateway.vercel.sh/v1/chat/completions",{
       method:"POST",
       headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
-      body:JSON.stringify({
-        model:process.env.BIOPYTHON_TUTOR_MODEL || "gpt-4.1-mini",
-        instructions,input:prompt,store:false,max_output_tokens:350
-      }),
+      body:JSON.stringify(body),
       signal:AbortSignal.timeout(20000)
     });
+    if (response.status === 402) return res.status(503).json({error:"The tutor has reached its AI credit or spending limit."});
+    if (response.status === 429) return res.status(429).json({error:"The tutor is busy or has reached a request limit. Try again shortly."});
+    if (response.status === 401 || response.status === 403) return res.status(503).json({error:"The AI provider needs account verification or configuration."});
     if (!response.ok) return res.status(502).json({error:"The tutor provider is unavailable. Try again or open ChatGPT."});
     const result = await response.json();
-    const answer = (result.output || []).flatMap(item=>item.content || [])
-      .filter(item=>item.type==="output_text").map(item=>item.text).join("\n").trim();
+    const rawAnswer = directKey ? (result.output || []).flatMap(item=>item.content || [])
+      .filter(item=>item.type==="output_text").map(item=>item.text).join("\n") : result.choices?.[0]?.message?.content;
+    const answer = typeof rawAnswer === "string" ? rawAnswer.trim() : "";
     if (!answer) return res.status(502).json({error:"The tutor returned no explanation. Try a more specific question."});
     return res.status(200).json({answer});
   } catch {
