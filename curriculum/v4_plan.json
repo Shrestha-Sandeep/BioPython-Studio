@@ -1,0 +1,380 @@
+{
+  "schema_version": "bps.v4.plan.1",
+  "status": "proposed_not_implemented",
+  "baseline": {
+    "commit": "5cd84f9c34e747b541de4d9d4f521f01cbf9ebfc",
+    "chapters": 33,
+    "goals": 194,
+    "activities": 260,
+    "public_check_cases": 1445
+  },
+  "phases": [
+    {
+      "phase": 1,
+      "title": "Intermediate Python and local workflows",
+      "chapters": [
+        {
+          "id": "P07",
+          "title": "Work with files and real tabular data",
+          "prerequisites": [
+            "P06",
+            "I07"
+          ],
+          "outcomes": "Use pathlib, glob, CSV/Excel and explicit schemas; parse specimen labels with regex; write source-safe reports.",
+          "deliverable": "A manifest validator for messy microscopy exports",
+          "runtime": "browser+local",
+          "status": "planned"
+        },
+        {
+          "id": "P08",
+          "title": "Structure reusable scientific code",
+          "prerequisites": [
+            "P05",
+            "P06"
+          ],
+          "outcomes": "Use dataclasses/classes only when useful, modules, typing, exceptions, pytest and CLI arguments; version dependencies and Git changes.",
+          "deliverable": "Tested analysis CLI with configuration",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "P09",
+          "title": "Connect scientific data sources",
+          "prerequisites": [
+            "P07",
+            "P08"
+          ],
+          "outcomes": "HTTP/JSON, safe API requests, status codes, SQL SELECT/JOIN/GROUP BY via SQLite; use fixtures and documented schemas.",
+          "deliverable": "Query a small experiment registry and export a reproducible report",
+          "runtime": "browser+local",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "phase": 2,
+      "title": "Math and expanded classical ML",
+      "chapters": [
+        {
+          "id": "L04",
+          "title": "Understand the mathematics behind a model",
+          "prerequisites": [
+            "I03",
+            "L02"
+          ],
+          "outcomes": "Vectors, dot products, matrix shapes, probability, losses, derivatives and gradient descent in NumPy; connect to standardization.",
+          "deliverable": "Fit simple linear regression from scratch and compare",
+          "runtime": "browser",
+          "status": "planned"
+        },
+        {
+          "id": "L05",
+          "title": "Build and compare scientific feature models",
+          "prerequisites": [
+            "L01",
+            "L02",
+            "L04",
+            "I09"
+          ],
+          "outcomes": "Preprocessing pipelines, encoding/scaling, random forests and boosting; avoid leakage, compare dummy and simple models.",
+          "deliverable": "Feature classifier on labeled synthetic microscopy records",
+          "runtime": "browser+local",
+          "status": "planned"
+        },
+        {
+          "id": "L06",
+          "title": "Explore biological structure without labels",
+          "prerequisites": [
+            "I03",
+            "L04"
+          ],
+          "outcomes": "PCA, explained variance, k-means, cluster stability, confounding and batch effects; fit transformations on development data when used for prediction.",
+          "deliverable": "Explore morphology features and distinguish structure from biological claims",
+          "runtime": "browser",
+          "status": "planned"
+        },
+        {
+          "id": "L07",
+          "title": "Tune and evaluate a complete ML workflow",
+          "prerequisites": [
+            "L03",
+            "L05",
+            "L06"
+          ],
+          "outcomes": "Group-disjoint nested validation, threshold selection, class imbalance, calibration, uncertainty, learning curves and error analysis.",
+          "deliverable": "Frozen comparison of baselines on held-out biological groups",
+          "runtime": "browser+local",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "phase": 3,
+      "title": "Deep learning with PyTorch",
+      "chapters": [
+        {
+          "id": "D01",
+          "title": "Tensors and automatic differentiation",
+          "prerequisites": [
+            "L04",
+            "P08"
+          ],
+          "outcomes": "Shapes, batches, tensors, device moves, gradients and differentiation; reproduce a tiny optimization step.",
+          "deliverable": "Train one neuron on diagnostic data",
+          "runtime": "browser+local",
+          "status": "planned"
+        },
+        {
+          "id": "D02",
+          "title": "Train and evaluate a neural network",
+          "prerequisites": [
+            "D01",
+            "L07"
+          ],
+          "outcomes": "Dataset/DataLoader, MLPs, activations, losses, optimizers, train/eval modes, seeds and checkpoints.",
+          "deliverable": "Reproducible small classifier with error report",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "D03",
+          "title": "Convolution and transfer learning",
+          "prerequisites": [
+            "D02",
+            "I06"
+          ],
+          "outcomes": "CNNs, receptive fields, image transforms, augmentation, pretrained backbone, freeze/unfreeze and comparison to a classical baseline.",
+          "deliverable": "Small biological-image classifier with independent splits",
+          "runtime": "local",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "phase": 4,
+      "title": "Microscopy AI",
+      "chapters": [
+        {
+          "id": "V01",
+          "title": "Prepare annotations and evaluate segmentation",
+          "prerequisites": [
+            "I10",
+            "A01",
+            "A03",
+            "D03"
+          ],
+          "outcomes": "Annotation format, masks vs boxes, splits by specimen/replicate, object matching, IoU, precision/recall, annotation uncertainty.",
+          "deliverable": "Versioned annotation dataset and frozen baseline",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "V02",
+          "title": "Use pretrained microscopy models responsibly",
+          "prerequisites": [
+            "V01"
+          ],
+          "outcomes": "Run a supported Cellpose or StarDist release; inspect inputs and scale; compare with watershed; evaluate domain shift and failure modes.",
+          "deliverable": "Benchmark pretrained segmentation versus classical pipeline",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "V03",
+          "title": "Adapt a model to a specific phenotype",
+          "prerequisites": [
+            "V02",
+            "L07"
+          ],
+          "outcomes": "Define phenotype; compare detector/segmentation/classification approaches; fine-tune only if appropriate labels exist; evaluate untouched groups, report limitations.",
+          "deliverable": "Phenotype AI portfolio project",
+          "runtime": "local",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "phase": 5,
+      "title": "Transformers and foundation models",
+      "chapters": [
+        {
+          "id": "F01",
+          "title": "From tokens to attention and embeddings",
+          "prerequisites": [
+            "D02"
+          ],
+          "outcomes": "Tokenization, embeddings, attention, position, transformer structure, inference versus training; use tiny inspectable examples.",
+          "deliverable": "Inspect token and embedding behavior",
+          "runtime": "browser+local",
+          "status": "planned"
+        },
+        {
+          "id": "F02",
+          "title": "Use pretrained models and compare baselines",
+          "prerequisites": [
+            "F01"
+          ],
+          "outcomes": "Model cards, licensing, dataset provenance, task fit, inference, prompt variations and evaluation; choose text or biological sequence task.",
+          "deliverable": "Reproducible inference benchmark",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "F03",
+          "title": "Fine-tune a small model with PEFT",
+          "prerequisites": [
+            "F02",
+            "L07"
+          ],
+          "outcomes": "LoRA/adapters, dataset splits, supervised fine-tuning, memory constraints, evaluate pretrained versus adapted model; conceptual preference learning/RL boundaries.",
+          "deliverable": "Adapter plus model card and held-out results",
+          "runtime": "local",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "phase": 6,
+      "title": "Genomics and biological foundation models",
+      "chapters": [
+        {
+          "id": "G01",
+          "title": "Work with single-cell expression matrices",
+          "prerequisites": [
+            "N04",
+            "I07",
+            "L06"
+          ],
+          "outcomes": "AnnData, count matrices, sample/batch metadata, QC, normalization, variable genes, PCA/UMAP and clustering; distinguish data visualization from evidence.",
+          "deliverable": "Reproducible public single-cell QC notebook",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "G02",
+          "title": "Evaluate cell states and gene expression",
+          "prerequisites": [
+            "G01",
+            "I12"
+          ],
+          "outcomes": "Marker genes, cell-type annotation, doublets, batch effects, pseudobulk/donor-level inference, differential expression limitations.",
+          "deliverable": "Cell annotation and donor-aware QC report",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "G03",
+          "title": "Evaluate a biological foundation model",
+          "prerequisites": [
+            "G02",
+            "F02",
+            "F03"
+          ],
+          "outcomes": "Select a documented, accessible model for the exact modality; compare frozen embeddings and simple baselines; only adapt with sufficient data and lawful access.",
+          "deliverable": "Genomics AI portfolio project; no automatic claim of improved accuracy",
+          "runtime": "local",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "phase": 7,
+      "title": "LLM application engineering",
+      "chapters": [
+        {
+          "id": "E01",
+          "title": "Build a reliable model API client",
+          "prerequisites": [
+            "P09",
+            "F01"
+          ],
+          "outcomes": "Structured outputs, tokens/context, model selection, timeouts, retries, cost, credentials, data boundaries and tests.",
+          "deliverable": "Validated scientific text extraction with synthetic examples",
+          "runtime": "browser+local",
+          "status": "planned"
+        },
+        {
+          "id": "E02",
+          "title": "Build a cited research-document RAG pipeline",
+          "prerequisites": [
+            "E01",
+            "F02"
+          ],
+          "outcomes": "Chunking, embeddings, vector retrieval, citation grounding, abstention, retrieval tests and answer evaluation.",
+          "deliverable": "Research SOP Q&A with source citations",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "E03",
+          "title": "Build a tool-using scientific agent",
+          "prerequisites": [
+            "E01",
+            "E02",
+            "P08"
+          ],
+          "outcomes": "Function calling, tool schemas, read-only tools, state, MCP client/server, scope and confirmation; isolate untrusted inputs.",
+          "deliverable": "Agent calls a sandboxed analysis function and explains results",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "E04",
+          "title": "Evaluate safety, reliability and observability",
+          "prerequisites": [
+            "E02",
+            "E03"
+          ],
+          "outcomes": "Regression evals, prompt injection, retrieval poisoning, privacy, permissions, trace/cost monitoring, deterministic baselines and failure handling.",
+          "deliverable": "Evaluated research assistant with negative tests",
+          "runtime": "local",
+          "status": "planned"
+        }
+      ]
+    },
+    {
+      "phase": 8,
+      "title": "Local AI, deployment and portfolio",
+      "chapters": [
+        {
+          "id": "O01",
+          "title": "Run models locally and manage compute",
+          "prerequisites": [
+            "D02",
+            "F02"
+          ],
+          "outcomes": "CPU/GPU, VRAM, quantization, environment locking, access permissions and measured latency/memory; use small models if hardware is limited.",
+          "deliverable": "Local inference reproducibility report",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "O02",
+          "title": "Package and serve a scientific model",
+          "prerequisites": [
+            "P08",
+            "O01",
+            "E04"
+          ],
+          "outcomes": "FastAPI, Docker, tests, validation, secure deployment, rate limits, logging, rollback and health checks.",
+          "deliverable": "Small privately deployed service; no public data or keys",
+          "runtime": "local",
+          "status": "planned"
+        },
+        {
+          "id": "O03",
+          "title": "Ship a reproducible AI-for-biology portfolio",
+          "prerequisites": [
+            "O02",
+            "V03",
+            "E04"
+          ],
+          "outcomes": "Version data/code, README, install/run instructions, metrics, limitations, demo, model/data cards and independent reproducibility.",
+          "deliverable": "Four portfolio packages with evidence; G03 required for genomics milestone only",
+          "runtime": "local",
+          "status": "planned"
+        }
+      ]
+    }
+  ]
+}
